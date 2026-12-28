@@ -1,0 +1,16 @@
+; Online on and no nick kept: the title's Start asks who plays.
+(wait_screen guitar_help_screen)
+(device pad1)
+{ui goto_screen splash_screen}
+(wait_screen splash_screen)
+(wait 2)
+(shot 0_titulo)
+(press start pad1)
+(wait 2)
+(print {{ui current_screen} name})
+(shot 1_quem)
+(press green pad1)
+(wait 2)
+(print {{ui current_screen} name})
+(shot 2_nick)
+(quit)

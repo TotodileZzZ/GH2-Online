@@ -1,0 +1,12 @@
+# Imagens da tela inicial do PS5
+
+As imagens não vão no repositório, porque são arte do jogo. Para o jogo aparecer com ícone e fundo, coloque aqui antes de rodar o `empacotar.sh`:
+
+| Arquivo | O que é |
+|---|---|
+| `icon0.png` | ícone, 512 x 512 |
+| `pic0.dds`, `pic1.dds` | fundo, 3840 x 2160, em BC7 |
+
+Sem elas o jogo é empacotado do mesmo jeito, só que sem as imagens.
+
+`ampliar.py` aumenta uma imagem com a IA do NVIDIA App (Windows com placa RTX).

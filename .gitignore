@@ -12,3 +12,22 @@ mods/
 fonts/**/*.png
 fonts/*/ofl/
 fonts/wip/
+
+# do jogo e de cada um: nunca vao para o repositorio
+*.iso
+*.chd
+*.elf
+save.bin
+state.ini
+input.ini
+/settings.ini
+*.log
+/gen/
+/songs/
+
+# port do PS5
+ps5/PPSA98604/
+ps5/logs/
+ps5/arte/*.png
+ps5/arte/*.dds
+ps5/port/ps5_libc_extras.c

@@ -1,0 +1,35 @@
+; Two players here in Face-Off, one playing and the other not, to the song's
+; end: its highways break apart. Filmed from the win to the scores.
+(wait_screen guitar_help_screen)
+(device pad1)
+(device pad2)
+{ui goto_screen splash_screen}
+(wait_screen splash_screen)
+(wait 1)
+(press start pad1)
+(wait_screen main_screen 20)
+(wait 1)
+(press start pad2)
+(wait_screen ghc_profile_screen 10)
+(wait 1)
+(press up pad2)
+(wait 0.4)
+(press green pad2)
+(wait_screen main_screen 10)
+(wait 1)
+(print P1 {ghc_profile holder 0} P2 {ghc_profile holder 1} faltando {game is_missing_multi_controller})
+{gamecfg set mode multi_vs}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay FALSE}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 200)
+(wait_until {> {taskmgr seconds} 8} 60)
+(record on fim)
+(wait 0.5)
+{player0 win 5}
+(wait_screen post_show_screen 60)
+(record off)
+(print pontos {player0 score} {player1 score})
+(quit)

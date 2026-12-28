@@ -1,0 +1,16 @@
+; A name with marks of its own (GHC_CONSOLE_USER="Toto-Dile_Z São"): how it
+; looks wherever it shows.
+(wait_screen guitar_help_screen)
+(device pad1)
+{ui goto_screen splash_screen}
+(wait_screen splash_screen)
+(wait 2)
+(press start pad1)
+(wait_screen main_screen 10)
+(wait 1)
+(print P1 {ghc_profile holder 0})
+(shot 1_menu)
+(press start pad1)
+(wait 1)
+(shot 2_menu_p1)
+(quit)

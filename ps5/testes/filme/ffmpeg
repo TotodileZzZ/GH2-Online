@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""In ffmpeg's place for the game's --record: each frame of the film kept as a JPEG of its own, numbered.
+   ffmpeg ... -s WxH -r RATE -i - ... "<dir>/<clip>.ts" """
+import sys
+from pathlib import Path
+from PIL import Image
+a = sys.argv[1:]
+w, h = map(int, a[a.index("-s") + 1].split("x"))
+out = Path(a[-1]).with_suffix("")
+out.mkdir(parents=True, exist_ok=True)
+(out / "taxa.txt").write_text(a[a.index("-r") + 1])
+n, size, src = 0, w * h * 4, sys.stdin.buffer
+while True:
+    b = src.read(size)
+    if len(b) < size:
+        break
+    Image.frombuffer("RGBA", (w, h), b, "raw", "RGBA", 0, 1).convert("RGB").save(out / f"{n:05d}.jpg", quality=90)
+    n += 1
+(out / "fim.txt").write_text(str(n))
