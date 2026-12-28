@@ -1,6 +1,6 @@
 # Imagens da tela inicial do PS5
 
-As imagens não vão no repositório, porque são arte do jogo. Para o jogo aparecer com ícone e fundo, coloque aqui antes de rodar o `empacotar.sh`:
+As imagens não ficam no código, porque são arte do jogo: vão só no pacote pronto do release. Para o jogo aparecer com ícone e fundo, coloque aqui antes de rodar o `empacotar.sh`:
 
 | Arquivo | O que é |
 |---|---|

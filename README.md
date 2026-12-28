@@ -2,11 +2,22 @@
 
 Online de 2 jogadores para o **Guitar Hero II** no **PC** e no **PS5**, um jogando contra (ou com) o outro, sem servidor: os dois jogos falam direto pela rede.
 
-> **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) and a PS5 homebrew port (`ps5/`). PC and PS5 can play together. No game files are included. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
+> **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) and a PS5 homebrew port (`ps5/`). PC and PS5 can play together. The game's disc image is not included: you need your own. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
 
 Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.9.3 em desenvolvimento (commit `4e91fb5`), modificado em dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
 
-**Aqui não tem nada do jogo:** nem a ISO, nem o código gerado a partir dela. Você precisa da sua própria cópia do Guitar Hero II de PS2.
+**A ISO do jogo não vem junto**, nem aqui nem nos pacotes prontos. Você precisa da sua própria cópia do Guitar Hero II de PS2.
+
+## Baixar pronto
+
+Nos [Releases](../../releases):
+
+| Arquivo | Para |
+|---|---|
+| `GH2-Online-PC.zip` | Windows 10 ou 11 de 64 bits, com o online já ligado |
+| `GH2-Online-PS5.zip` | PS5 desbloqueado, com nexHEN e ShadowMount |
+
+Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. Os dois jogadores precisam da mesma versão.
 
 ## O que funciona
 
@@ -30,7 +41,16 @@ Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de n
 | PS5 com homebrew (nexHEN e ShadowMount) | sozinho e online com o PC, na rede de casa |
 | Disco | Guitar Hero II de PS2, americano (SLUS-21447) |
 
-## PC
+## Jogar
+
+1. Os dois precisam da **mesma versão** do jogo.
+2. Na mesma casa, é só estar na mesma rede. Cada um na sua, os dois PCs entram na mesma rede do [ZeroTier](https://www.zerotier.com).
+3. Um escolhe MULTIPLAYER e SER O HOST. O outro escolhe MULTIPLAYER e ENTRAR COMO CLIENTE, e depois o nome do host na lista.
+4. O host escolhe o modo, o lugar e a música. Cada um escolhe o seu personagem, a guitarra e a dificuldade.
+
+Se o Windows perguntar sobre o firewall, permita: o jogo usa a porta **UDP 7777**.
+
+## Compilar para PC
 
 Precisa de Git, Python 3.11 ou mais novo e uma placa de vídeo com Vulkan. No Windows o compilador é baixado sozinho.
 
@@ -41,7 +61,7 @@ python tools/ghc.py build "C:\caminho\Guitar Hero II (USA).iso"
 python tools/ghc.py play
 ```
 
-Para ligar o online, no `settings.ini` do jogo:
+No jogo compilado por você, ligue o online no `settings.ini` (no pacote pronto já vem ligado):
 
 ```
 [online]
@@ -50,18 +70,9 @@ online_mode = on
 
 O resto pode ficar como está. `player_name` guarda o nick (vazio, o jogo pergunta) e `online_peer_ip` só é preciso se a lista de hosts ficar vazia: nele vai o IP do **outro** PC.
 
-### Jogar
+## Compilar para PS5
 
-1. Os dois precisam da **mesma versão** do jogo.
-2. Na mesma casa, é só estar na mesma rede. Cada um na sua, os dois PCs entram na mesma rede do [ZeroTier](https://www.zerotier.com).
-3. Um escolhe MULTIPLAYER e SER O HOST. O outro escolhe MULTIPLAYER e ENTRAR COMO CLIENTE, e depois o nome do host na lista.
-4. O host escolhe o modo, o lugar e a música. Cada um escolhe o seu personagem, a guitarra e a dificuldade.
-
-Se o Windows perguntar sobre o firewall, permita: o jogo usa a porta **UDP 7777**.
-
-## PS5
-
-Precisa de um PS5 desbloqueado que abra homebrew. Compila no Linux, ou no Windows pelo WSL, com Clang 19, LLD, CMake, Ninja, ccache, Python 3 e `glslang`.
+Compila no Linux, ou no Windows pelo WSL, com Clang 19, LLD, CMake, Ninja, ccache, Python 3 e `glslang`.
 
 1. Clone e compile o [ps5-plume-triangle](https://github.com/Nazky/ps5-plume-triangle), de Nazky, e clone o [gta4-ps5](https://github.com/elripalda/gta4-ps5), de elripalda. Deles vêm o SDK, o Vulkan (RADV) e o empacotador.
 2. Compile primeiro a versão de PC deste repositório, como acima. O código gerado da sua ISO e as bibliotecas saem de lá.
