@@ -53,9 +53,10 @@ namespace gh2::setlist_window
     // The window moved for the list's row now on, where that is near
     // either end: the row it is on now; none if it has not moved.
     std::optional<size_t> scroll(Window &window, size_t row);
-    // The window moved to the nth tier's first song, or to a song picked
-    // at random, never the one on: its row in the window; none if there is
-    // no such tier or fewer than two songs.
+    // The window moved to the nth tier's first song, to a song picked at
+    // random, never the one on, or to that song: its row in the window; none
+    // if there is no such tier or song, or fewer than two songs.
     std::optional<size_t> jump(Window &window, size_t tier);
     std::optional<size_t> random(Window &window);
+    std::optional<size_t> goTo(Window &window, const std::string &song);
 }

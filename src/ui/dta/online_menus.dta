@@ -1,0 +1,231 @@
+; The menus of two PCs in the online lobby, kept as one (ui/online_menus.h):
+; what a player has under their cursor, by names both PCs know it by, and the
+; same put there on the other PC, whose own cursor may be anywhere: its lists
+; open where it last left them.
+;
+; ui/online_menus.cpp says which screen is which kind of menu, $menu here:
+; button, the focus of the screen's one panel; venue and song, over which a
+; list may be open (shared/picker.dta); part, difficulty, character and
+; guitar, where each player has a cursor of their own.
+
+; Whether that list is open. A screen without it has none loaded.
+{func ghc_online_list {&& {ghc_pick_panel loaded_dir} {ghc_pick_panel get open}}}
+{func ghc_online_row {sprint "pick " {elem {ghc_pick_panel get options} {ghc_pick_panel get picked}}}}
+; The player's own panel of buttons.
+{func ghc_online_side ($menu $p)
+   {if_else {== $menu part}
+      {if_else {== $p 0} selpart0 selpart1}
+      {if_else {== $p 0} seldiff0 seldiff1}
+   }
+}
+; Player $p's, as words: a venue's map and its button, a song's speed, setlist
+; and name, a guitarist's outfit, a guitar and its finish, or a button.
+; Co-op's venues and songs are its career's, on no other map or setlist.
+{func ghc_online_at ($menu $p)
+   {switch $menu
+      (button {{ui focus_panel} focus_name})
+      (venue
+         {if_else {ghc_online_list}
+            {ghc_online_row}
+            {sprint {if_else {ghc_multi_mode} $ghc_qp_venues coop} " " {{ui focus_panel} focus_name}}
+         }
+      )
+      (song
+         {sprint {song_speed} " "
+            {if_else {ghc_online_list}
+               {ghc_online_row}
+               {sprint {if_else {ghc_multi_mode} {setlist shown} coop} " " {game get_song}}
+            }
+         }
+      )
+      ((part difficulty) {{ghc_online_side $menu $p} focus_name})
+      (character {ghc_multi_outfit_of $p})
+      (guitar
+         {sprint {multi_sel_guitar_panel get_selected_guitar $p} " " {multi_sel_guitar_panel get_selected_skin $p}}
+      )
+   }
+}
+
+; Those words put there, {ghc_online_want} the nth. One this PC has not, as
+; another disc's, is left alone, and said to be lacking
+; ({ghc_online_lacks}, ui/online_songs.h).
+{func ghc_online_put ($menu $p)
+   {switch $menu
+      (button {ghc_online_focus {ui focus_panel} {ghc_online_want 0}})
+      (venue
+         {if_else {ghc_online_list}
+            {ghc_online_pick {ghc_online_want 0} {ghc_online_want 1}}
+            {ghc_online_venue {ghc_online_want 0} {ghc_online_want 1}}
+         }
+      )
+      (song
+         {ghc_online_speed {ghc_online_want 0}}
+         {if_else {ghc_online_list}
+            {ghc_online_pick {ghc_online_want 1} {ghc_online_want 2}}
+            {ghc_online_song {ghc_online_want 1} {ghc_online_want 2}}
+         }
+      )
+      ((part difficulty) {ghc_online_focus {ghc_online_side $menu $p} {ghc_online_want 0}})
+      (character {ghc_online_character $p {ghc_online_want 0}})
+      (guitar {ghc_online_guitar $p {ghc_online_want 0} {ghc_online_want 1}})
+   }
+}
+{func ghc_online_focus ($panel $button)
+   {do
+      ($to {$panel find $button FALSE})
+      {if $to
+         {$panel set_focus $to}
+         {ghc_toggle}
+      }
+   }
+}
+; One open here and not there, where there is but one to pick, shuts.
+{func ghc_online_pick ($pick $option)
+   {do
+      ($options {ghc_pick_panel get options})
+      ($at {ghc_pick_panel get picked})
+      {if_else {== $pick pick}
+         {foreach_int $i 0 {size $options}
+            {if {&& {!= $i $at} {== {sprint {elem $options $i}} {sprint $option}}}
+               {ghc_pick_panel step {'-' $i $at}}
+            }
+         }
+         {ghc_pick_panel shut}
+      }
+   }
+}
+; Another game's map is on the twin screen, which this turns to: the button
+; is put once that is up.
+{func ghc_online_venue ($map $button)
+   {cond
+      ({|| {! {ghc_multi_mode}} {== $map $ghc_qp_venues}} {ghc_online_focus {ui focus_panel} $button})
+      ({find_elem {ghc_venue_games} $map} {{ui current_screen} ghc_picked $map})
+      (TRUE {ghc_online_lacks})
+   }
+}
+{func ghc_online_speed ($percent)
+   {if {!= {song_speed} $percent}
+      {song_speed set $percent}
+      ; The paper's title and best, at that speed.
+      {set $ghc_info_due TRUE}
+      {if {ghc_online_list} {ghc_pick_panel relabel}}
+   }
+}
+; As the map, another setlist first; then the song's row, a long setlist's
+; brought into its window (content/setlists.h).
+{func ghc_online_song ($list $song)
+   {cond
+      ({|| {! {ghc_multi_mode}} {== $list {setlist shown}}}
+         {do
+            ($panel {ui focus_panel})
+            ($row -1)
+            {foreach_int $i 0 {song_provider list_length}
+               {if {== {song_provider get_symbol $i} $song} {set $row $i}}
+            }
+            {if {&& {< $row 0} {ghc_multi_mode}}
+               {set $row {setlist to $song}}
+               {if {>= $row 0} {{$panel find ss_song.lst} set_provider song_provider}}
+            }
+            {cond
+               ({< $row 0} {ghc_online_lacks})
+               ({!= $song {game get_song}}
+                  {{$panel find ss_song.lst} set_selected $row}
+                  {$panel update_pos}
+                  {ghc_toggle}
+               )
+            }
+         }
+      )
+      ({find_elem {ghc_setlists} $list} {{ui current_screen} ghc_picked $list})
+      (TRUE {ghc_online_lacks})
+   }
+}
+; A guitarist by the outfit, among the ones to wear once picked.
+{func ghc_online_character ($p $outfit)
+   {do
+      ($panel {ghc_multi_outfit_panel $p})
+      ($outfits {elem $ghc_multi_outfits $p})
+      ($config {game get_player_config $p})
+      {if_else {$panel get active}
+         {foreach_int $i 0 {size $outfits}
+            {if {== {elem $outfits $i} $outfit}
+               {$panel set_focus {ghc_multi_button $p $i}}
+               {ghc_toggle}
+            }
+         }
+         {if {ghc_online_worn $outfit}
+            {$config set_character $outfit FALSE}
+            ; The next strum goes on from the panel's own place in its list.
+            {ghc_online_browse multi_sel_character_panel $p {$config get_character}}
+            {multi_sel_character_screen scroll_char_sel $p}
+            {ghc_toggle}
+         }
+      }
+   }
+}
+; Whether any guitarist here wears it.
+{func ghc_online_worn ($outfit)
+   {do
+      ($all {find $syscfg characters})
+      ($worn FALSE)
+      {foreach_int $c 1 {size $all}
+         {do
+            ($entry {elem $all $c})
+            {foreach_int $i 1 {size $entry}
+               {if {== {elem {elem $entry $i} 0} $outfit} {set $worn TRUE}}
+            }
+         }
+      }
+      $worn
+   }
+}
+{func ghc_online_guitar ($p $guitar $skin)
+   {if {find_exists $syscfg guitars $guitar skins $skin}
+      {ghc_online_hold multi_sel_guitar_panel $p $guitar $skin}
+      {multi_sel_guitar_panel update_player_display $p}
+      {ghc_toggle}
+   }
+}
+
+; What the lobby has to say (ui/online_songs.h) shows on every one of these
+; screens, as the picker's notice: here on those with no list of their own.
+{func ghc_online_notices
+   {amend multi_sel_character_screen
+      (panels meta multi_sel_character_panel char_multi multi_char_outfit0 multi_char_outfit1 helpbar ghc_pick_panel)
+   }
+   {amend multi_sel_guitar_screen
+      (panels meta multi_sel_guitar_panel multi_guitar_display_panel helpbar ghc_pick_panel)
+   }
+   {amend multi_coop_venue_screen (panels meta sel_venue_panel helpbar ghc_pick_panel)}
+   {amend multi_coop_selsong_screen (panels meta sel_song_panel helpbar ghc_pick_panel)}
+   {amend selpart_screen (panels meta selpart_bg_panel selpart0 selpart1 helpbar ghc_pick_panel)}
+   {amend multi_coop_seldiff_screen (panels meta seldiff_bg_panel seldiff0 seldiff1 helpbar ghc_pick_panel)}
+   {amend multi_vs_seldiff_screen (panels meta seldiff_bg_panel seldiff0 seldiff1 helpbar ghc_pick_panel)}
+   {amend multi_fo_seldiff_screen (panels meta sel_difficulty_panel helpbar ghc_pick_panel)}
+}
+
+; P2 out of the lobby, the host's: of their own will, or with the host gone,
+; which they have been told (ui/online_menus.cpp). The main menu leaves it as
+; it enters.
+{func ghc_online_out
+   {if {ghc_online_list} {ghc_pick_panel shut}}
+   {ui goto_screen main_screen}
+}
+; The two PCs have been on different menus for a while, one of them having
+; missed a turn: both back where they choose the mode, by way of the loading
+; screen from a song's results. A host the other player has gone from, too,
+; to wait there for the next.
+{func ghc_online_meet ($results)
+   {if {ghc_online_list} {ghc_pick_panel shut}}
+   {if_else $results
+      {meta_loading_nosave_goto multi_screen}
+      {ui goto_screen multi_screen}
+   }
+}
+; Off a song one of them has given up, on both PCs: there too, as its pause
+; would quit it, with nothing to save.
+{func ghc_online_give_up
+   {synth stop_all_sfx}
+   {game set_paused TRUE}
+   {meta_loading_nosave_goto multi_screen}
+}

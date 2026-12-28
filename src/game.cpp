@@ -50,6 +50,8 @@
 #include "gh2x/install.h"
 #include "ui/help_bar.h"
 #include "ui/controllers.h"
+#include "ui/nick.h"
+#include "ui/online_menus.h"
 #include "ui/players.h"
 #include "ui/classic_scene.h"
 #include "ui/song_crown.h"
@@ -59,6 +61,7 @@
 #include "settings/latency.h"
 #include "settings/settings.h"
 #include "ui/list_scroll.h"
+#include "ui/track_names.h"
 #include "ui/transitions.h"
 #include "ui/press_size.h"
 #include "ui/screen_loads.h"
@@ -110,6 +113,7 @@
 #include "gameplay/engine/sustain_release.h"
 #include "gameplay/engine/track_start.h"
 #include "gameplay/engine/whammy_hold.h"
+#include "gameplay/online/online_song.h"
 
 namespace
 {
@@ -179,6 +183,7 @@ namespace
         if (gh2::settings::get(gh2::settings::kSongProgress))
             gh2::installSongProgress(runtime, gh2::kSlus21447);
         gh2::installFaceoffHud(runtime, gh2::kSlus21447);
+        gh2::installTrackNames(runtime, gh2::kSlus21447);
         gh2::installHudMessages(runtime, gh2::kSlus21447);
         gh2::installFontBake();
         gh2::installNoteEngine(runtime, gh2::kSlus21447);
@@ -225,6 +230,8 @@ namespace
         gh2::installHelpBar(runtime, gh2::kSlus21447);
         gh2::menu_guitarist::install(runtime, gh2::kSlus21447);
         gh2::installPlayers(runtime);
+        gh2::online_menus::install(runtime, gh2::kSlus21447);
+        gh2::nick::install();
         gh2::installControllers(runtime);
         // After the help bar, which recolours its scene's own pixels.
         gh2::installGh2xAssets(runtime, gh2::kSlus21447);
@@ -242,6 +249,10 @@ namespace
         gh2::locale::install(runtime, gh2::kSlus21447);
         gh2::games::install(runtime, gh2::kSlus21447);
         gh2::campaigns::install(runtime, gh2::kSlus21447);
+        // After all that judges a note, whose hooks its own go around: what a
+        // player does is taken down, and given to the other PC's copy of
+        // them, before any of it has changed it.
+        gh2::online_song::install(runtime, gh2::kSlus21447);
 #ifdef GHC_PLAYER_BUILD
         gh2::installNoAutoplay(runtime, gh2::kSlus21447);
 #else

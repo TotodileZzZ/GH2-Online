@@ -347,6 +347,91 @@ int main()
         CHECK(!seats.takeSaved());
     }
 
+    const DeviceId net{DeviceId::kScripted, "online_p2", ""};
+
+    // The network player is P2 from the moment it is pinned there, and P1
+    // plays on as they were. No press of either trades them, nor takes the
+    // other's seat; another controller's Start takes P1.
+    {
+        Seats seats;
+        press(seats, {device(a, pad::kR2), device(b)});
+        seats.pinSeat(net, 1);
+        press(seats, {device(a), device(b), device(net)});
+        CHECK(seats[0] == a && seats[1] == net && seats.pinned(1));
+        press(seats, {device(a, pad::kTriangle), device(b), device(net)}, Mode::kPlayers);
+        press(seats, {device(a), device(b), device(net, pad::kTriangle)}, Mode::kPlayers);
+        press(seats, {device(a), device(b), device(net, pad::kStart)});
+        CHECK(seats[0] == a && seats[1] == net);
+        press(seats, {device(a), device(b, pad::kStart), device(net)});
+        CHECK(seats[0] == b && seats[1] == net);
+        seats.pinSeat({}, 1);
+        press(seats, {device(a), device(b)});
+        CHECK(seats[0] == b && seats[1].none());
+    }
+
+    // Pinned to P1: whoever was P1 there is P2 for as long, seen as a trade
+    // so their profile goes with them, and P1 again once it is gone.
+    {
+        Seats seats;
+        press(seats, {device(a, pad::kR2), device(b)});
+        const uint32_t trades = seats.trades();
+        seats.pinSeat(net, 0);
+        press(seats, {device(a), device(b), device(net)});
+        CHECK(seats[0] == net && seats[1] == a && seats.pinned(0));
+        CHECK(seats.trades() == trades + 1);
+        press(seats, {device(a, pad::kTriangle), device(b), device(net)}, Mode::kPlayers);
+        CHECK(seats[0] == net && seats[1] == a);
+        press(seats, {device(a), device(b, pad::kStart), device(net)});
+        CHECK(seats[0] == net && seats[1] == b);
+        seats.pinSeat({}, 0);
+        CHECK(seats[0].none());
+        press(seats, {device(a), device(b)});
+        CHECK(seats[0] == b && seats[1].none());
+        CHECK(seats.trades() == trades + 2);
+    }
+
+    // From one of the two to the other, as the PCs settle who came first:
+    // the two trade, with their profiles, and as often as it takes.
+    {
+        Seats seats;
+        press(seats, {device(a, pad::kR2)});
+        seats.pinSeat(net, 1);
+        press(seats, {device(a), device(net)});
+        CHECK(seats[0] == a && seats[1] == net);
+        uint32_t trades = seats.trades();
+        for (const int seat : {0, 1, 0, 1})
+        {
+            seats.pinSeat(net, seat);
+            press(seats, {device(a), device(net)});
+            CHECK(seats[seat] == net && seats[1 - seat] == a && seats.pinned(seat));
+            CHECK(!seats.pinned(1 - seat) && seats.trades() == ++trades);
+        }
+    }
+
+    // With nobody seated yet, the local player's first press is P2's.
+    {
+        Seats seats;
+        seats.pinSeat(net, 0);
+        press(seats, {device(a), device(net, pad::kR2)});
+        CHECK(seats[0] == net && seats[1].none());
+        press(seats, {device(a, pad::kR2), device(net)});
+        CHECK(seats[0] == net && seats[1] == a);
+    }
+
+    // [seats] stays as it was offline.
+    {
+        Seats seats;
+        press(seats, {device(a, pad::kR2)});
+        CHECK(seats.takeSaved().has_value());
+        seats.pinSeat(net, 0);
+        press(seats, {device(a), device(b, pad::kStart), device(net)});
+        CHECK(seats[1] == b && !seats.takeSaved());
+        seats.pinSeat({}, 0);
+        press(seats, {device(a), device(b)});
+        const auto saved = seats.takeSaved();
+        CHECK(saved && saved->at("p1") == b.text() && !saved->count("p2"));
+    }
+
     // [seats] keeps each as text, read back the same.
     for (const DeviceId &id : {a, kKeyboard, DeviceId{DeviceId::kScripted, "pad", ""}, sdl("guid", "")})
         CHECK(DeviceId::parse(id.text()) == id);

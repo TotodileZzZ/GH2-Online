@@ -540,8 +540,9 @@ namespace gh2::setlists
                 return {static_cast<uint32_t>(std::clamp(row, 0, static_cast<int>(window.count) - 1)), script::kInt};
             }
             // A live one's tiers: how many, one's header text, the one the
-            // list is on, and the list moved to one's first song (its row
-            // in the window, the provider to be filled again).
+            // list is on, and the list moved to one's first song, or to
+            // that song (its row in the window, the provider to be filled
+            // again).
             if (op == "tiers")
                 return {static_cast<uint32_t>(window.tierNames.size()), script::kInt};
             if (op == "tier_name")
@@ -555,9 +556,11 @@ namespace gh2::setlists
                 const auto at = rowOf(window, window.at);
                 return {static_cast<uint32_t>(at ? window.tiers[*at] : 0u), script::kInt};
             }
-            if (op == "jump" || op == "random")
+            if (op == "jump" || op == "random" || op == "to")
             {
-                const auto row = op == "jump" ? jump(window, call.index(2)) : random(window);
+                const auto row = op == "jump"     ? jump(window, call.index(2))
+                                 : op == "random" ? random(window)
+                                                  : goTo(window, call.symbol(2));
                 if (row)
                     save::keepState("song_at", selected(), window.at);
                 return rowNode(row);
@@ -567,7 +570,7 @@ namespace gh2::setlists
             if (op == "scroll")
                 return rowNode(s_shown ? scroll(window, call.index(2)) : std::nullopt);
             std::cerr << "[setlist] usage: {setlist select|next|has <name>}, {setlist take|look|shown|tiers|tier_at|random}, "
-                      << "{setlist song [row]}, {setlist scroll|frame <row>}, {setlist header|tier_name|jump <n>}, "
+                      << "{setlist song [row]}, {setlist scroll|frame <row>}, {setlist header|tier_name|jump <n>}, {setlist to <song>}, "
                       << "{setlist paper_base <piece> <x> <z>}, {setlist paper <piece> x|z}, "
                       << "{setlist paper_pose <piece> <object>} (content/setlists.h)" << std::endl;
             return {};

@@ -14,4 +14,8 @@ namespace gh2
 
     // A seat as a player is shown it ahead of what holds it: "P1  ".
     std::string seatTag(int seat);
+
+    // The name a seat's player goes by in the online lobby, and a guest who
+    // gave none as what they are there, HOST or CONVIDADO; "" off it.
+    std::string onlineName(int seat);
 }

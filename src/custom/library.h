@@ -77,6 +77,9 @@ namespace gh2::custom
     // A song's file, `path` its folder or package and its name: from the
     // folder, or out of the package. Empty if there is none.
     std::string songFile(const std::filesystem::path &path);
+    // Whether the game reads a file of that name, lowercase, from a song's
+    // folder: its song.ini, a chart, a stem or its art.
+    bool readsFile(const std::string &name);
     // Whether a stem file is that part's ("guitar", "drums"): its own, or a
     // split of it (drums_2, vocals_1_explicit), in any case.
     bool partStem(const std::string &file, const std::string &part);

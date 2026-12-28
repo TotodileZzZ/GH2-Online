@@ -7,7 +7,16 @@
 // window, and its chart and audio are made from its folder when the game
 // first reads them.
 
+#include <filesystem>
+
 namespace gh2
 {
     void installCustomSongs();
+
+    namespace custom
+    {
+        // The folder of our own they are in, the first scanned: made if there
+        // is none.
+        std::filesystem::path ownFolder();
+    }
 }

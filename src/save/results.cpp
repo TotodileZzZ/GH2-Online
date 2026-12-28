@@ -188,6 +188,9 @@ namespace gh2::save
                 if (!mode)
                     return {};
                 const int seat = static_cast<int>(call.number(3));
+                // The other online PC's player has theirs kept there.
+                if (const int local = onlineLocalSeat(); local >= 0 && seat != local)
+                    return {};
                 Best run{count(call, 7), count(call, 8), count(call, 9), count(call, 10)};
                 const uint32_t hit = count(call, 11), passed = count(call, 12);
                 // As the campaign hub's full combos: every gem hit in one streak.

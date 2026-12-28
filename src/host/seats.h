@@ -95,6 +95,12 @@ namespace gh2::input
         uint32_t startSeats() const { return m_startSeats; }
         // Its player dropped out: the seat is free, the seats behind move up.
         void leave(int seat);
+        // The network player (online.cpp) is pinned to a seat, P1's or P2's,
+        // and no press moves it: the local player has the other. Pinned to
+        // that one next, the two trade. A none id clears the pin, and the
+        // network player leaves its seat with it.
+        void pinSeat(const DeviceId &id, int seat);
+        bool pinned(int seat) const { return !m_pinSeat.none() && m_seats[seat] == m_pinSeat; }
         // [seats] as they now are, once each time they change.
         std::optional<std::map<std::string, std::string>> takeSaved();
 
@@ -106,6 +112,9 @@ namespace gh2::input
         // The device each seat reads, by identity, so a replugged one finds
         // its seat; none for none.
         DeviceId m_seats[kSeats];
+        // The network player's device, pinned to m_pinIdx; none when offline.
+        DeviceId m_pinSeat;
+        int m_pinIdx = 1;
         // Each device's buttons last poll, so only one going down counts,
         // and those that play nothing until they let go of the Start that
         // seated them.

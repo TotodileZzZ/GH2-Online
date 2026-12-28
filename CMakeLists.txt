@@ -176,6 +176,7 @@ add_executable(custom_chart_test EXCLUDE_FROM_ALL
     src/custom/lipsync.cpp
     src/custom/notes_chart.cpp
     src/custom/notes_mid.cpp
+    src/custom/share.cpp
     src/custom/song_facts.cpp
     src/custom/song_ini.cpp
     src/custom/stage/band.cpp
@@ -202,6 +203,14 @@ target_link_libraries(input_test PRIVATE SDL3::SDL3)
 add_executable(seats_test EXCLUDE_FROM_ALL tests/seats_test.cpp src/host/seats.cpp)
 target_include_directories(seats_test PRIVATE src)
 target_link_libraries(seats_test PRIVATE SDL3::SDL3)
+
+# What two online PCs work out between them, over a link that loses, repeats
+# and reorders.
+add_executable(online_test EXCLUDE_FROM_ALL
+    tests/online_test.cpp src/net/presses.cpp src/net/rooms.cpp src/net/timeline.cpp)
+target_include_directories(online_test PRIVATE src)
+add_executable(parcel_test EXCLUDE_FROM_ALL tests/parcel_test.cpp src/net/parcel.cpp)
+target_include_directories(parcel_test PRIVATE src)
 
 # Ogg Vorbis for 360 GH2's .mogg audio: libogg and libvorbis (BSD-3-Clause),
 # the decoder and vorbisfile only. Their own CMake wants an older CMake and
@@ -248,6 +257,9 @@ FetchContent_Declare(opusfile
 set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(opus opusfile)
+# Its assertions name the source file each is in: without the folders of
+# whoever built it on the way there.
+target_compile_options(opus PRIVATE "-ffile-prefix-map=${opus_SOURCE_DIR}=opus")
 add_library(opusfile STATIC)
 foreach(OPUSFILE_SOURCE info internal opusfile stream)
     target_sources(opusfile PRIVATE "${opusfile_SOURCE_DIR}/src/${OPUSFILE_SOURCE}.c")
@@ -330,6 +342,7 @@ set(GHC_GAME_SOURCES
     src/custom/lipsync.cpp
     src/custom/notes_chart.cpp
     src/custom/notes_mid.cpp
+    src/custom/share.cpp
     src/custom/song_facts.cpp
     src/custom/song_files.cpp
     src/custom/song_ini.cpp
@@ -378,6 +391,9 @@ set(GHC_GAME_SOURCES
     src/gameplay/extended/guitar/lane_hits.cpp
     src/gameplay/extended/guitar/open_chord_hits.cpp
     src/gameplay/extended/guitar/sustain_hold.cpp
+    src/gameplay/online/coop_order.cpp
+    src/gameplay/online/online_song.cpp
+    src/gameplay/online/score_check.cpp
     src/highway/cyan_stars.cpp
     src/highway/extended/guitar/lane_bands.cpp
     src/highway/extended/guitar/open_bursts.cpp
@@ -462,6 +478,9 @@ set(GHC_GAME_SOURCES
     src/ui/fast_boot.cpp
     src/ui/locale.cpp
     src/ui/help_bar.cpp
+    src/ui/nick.cpp
+    src/ui/online_menus.cpp
+    src/ui/online_songs.cpp
     src/ui/players.cpp
     src/ui/controllers.cpp
     src/ui/classic_scene.cpp
@@ -478,6 +497,7 @@ set(GHC_GAME_SOURCES
     src/ui/song_crown.cpp
     src/ui/song_progress.cpp
     src/ui/faceoff_hud.cpp
+    src/ui/track_names.cpp
     src/ui/hud_messages.cpp
     src/ui/zebra_wall.cpp
     src/host/audio.cpp
@@ -524,6 +544,12 @@ set(GHC_GAME_SOURCES
     src/render/texture_store.cpp
     src/render/vector_fonts.cpp
     src/render/outline.cpp
+    src/net/udp.cpp
+    src/net/online.cpp
+    src/net/parcel.cpp
+    src/net/presses.cpp
+    src/net/rooms.cpp
+    src/net/timeline.cpp
 )
 
 add_executable(GHClassic
@@ -614,17 +640,20 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     src/ui/dta/quickplay_setup.dta src/ui/dta/multiplayer.dta src/ui/dta/preshow_guitarist.dta src/ui/dta/in_song.dta
     src/content/guitar_copy.dta src/hub/preshow_picks.dta src/ui/dta/game_settings.dta src/ui/dta/photo_mode.dta
     src/ui/dta/note_streak.dta src/ui/dta/streak_counter.dta src/ui/dta/song_progress.dta src/ui/dta/faceoff_hud.dta src/ui/dta/no_fail.dta src/ui/dta/crowd_presence.dta src/ui/dta/players.dta
-    src/ui/dta/controllers.dta src/ui/dta/profiles.dta)
+    src/ui/dta/controllers.dta src/ui/dta/profiles.dta src/ui/dta/online_menus.dta src/ui/dta/nick.dta src/ui/dta/track_names.dta)
 file(READ src/ui/dta/shared/box.dta GHC_BOX_DTA)
 file(READ src/ui/dta/note_streak.dta GHC_NOTE_STREAK_DTA)
 file(READ src/ui/dta/streak_counter.dta GHC_STREAK_COUNTER_DTA)
 file(READ src/ui/dta/song_progress.dta GHC_SONG_PROGRESS_DTA)
 file(READ src/ui/dta/faceoff_hud.dta GHC_FACEOFF_HUD_DTA)
+file(READ src/ui/dta/track_names.dta GHC_TRACK_NAMES_DTA)
 file(READ src/ui/dta/no_fail.dta GHC_NO_FAIL_DTA)
 file(READ src/ui/dta/crowd_presence.dta GHC_CROWD_PRESENCE_DTA)
 file(READ src/ui/dta/game_settings.dta GHC_GAME_SETTINGS_DTA)
 file(READ src/ui/dta/photo_mode.dta GHC_PHOTO_MODE_DTA)
 file(READ src/ui/dta/players.dta GHC_PLAYERS_DTA)
+file(READ src/ui/dta/online_menus.dta GHC_ONLINE_MENUS_DTA)
+file(READ src/ui/dta/nick.dta GHC_NICK_DTA)
 file(READ src/ui/dta/profiles.dta GHC_PROFILES_DTA)
 file(READ src/ui/dta/controllers.dta GHC_CONTROLLERS_DTA)
 configure_file(src/ui/dta/dta.h.in "${GHC_DTA_DIR}/dta.h" @ONLY)
@@ -799,6 +828,10 @@ target_link_libraries(GHClassic PRIVATE
     signalsmith-stretch
     miniz # libchdr's, for save.bin
 )
+# Winsock, for the online play's UDP transport (src/net/udp.cpp).
+if(WIN32)
+    target_link_libraries(GHClassic PRIVATE ws2_32)
+endif()
 # Calls go through volk's pointers, never a linked loader.
 target_compile_definitions(GHClassic PRIVATE VK_NO_PROTOTYPES)
 
@@ -843,6 +876,15 @@ target_compile_options(GHClassic PRIVATE ${GHC_X86_FLAGS})
 if(MINGW)
     target_compile_options(GHClassic PRIVATE -Wa,-mbig-obj)
     target_link_options(GHClassic PRIVATE -static -mwindows)
+endif()
+# A manifest that has Windows take the names of files as UTF-8, as every other
+# system does, so the game finds its folder with accents in the way there. A
+# library of its own: the resource compiler takes none of the game's flags.
+if(WIN32)
+    enable_language(RC)
+    add_library(GHClassicResources OBJECT assets/windows.rc)
+    set_source_files_properties(assets/windows.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/windows.manifest")
+    target_sources(GHClassic PRIVATE $<TARGET_OBJECTS:GHClassicResources>)
 endif()
 # The C++ runtime linked in, so the release (built on Ubuntu 22.04) asks a
 # distro for glibc no newer than 2.35 and nothing of its libstdc++.

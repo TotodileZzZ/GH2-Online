@@ -70,6 +70,13 @@ namespace gh2::settings
         kPracticeMetronome, // practice clicks each beat, its bar's first another click (content/practice_sounds.h)
         kPracticeNoteClick, // practice clicks each note as it reaches the strikeline
         kPracticeSoloStems, // practice plays the part alone with drum clicks where it can, else the whole song
+        kOnlineMode,     // two-player online (src/net/online.cpp): off, or on by any of its names
+        kOnlinePeerIp,   // text: another PC's IP, to look for a host at besides on the LAN and ZeroTier; "" for no more than those
+        kOnlinePort,     // UDP port this PC listens on
+        kOnlinePeerPort, // the other PC's port; 0 means the same as kOnlinePort
+        kOnlineDelayMs,  // ms behind this PC's song the remote player's part starts out, until the link shows how little it needs
+        kOnlineLocalInput, // which local device this PC's player has: both, keyboard or pad; for a one-PC test
+        kPlayerName,     // text: the nick P1 goes by, a profile's name, unasked (ui/nick.h); "" for none kept
         kKeyCount,
     };
 
@@ -185,6 +192,9 @@ namespace gh2::settings
     bool isSet(Key key);
     // Snapped to the entry's step and range; written to settings.ini at once.
     void set(Key key, int value);
+    // A text setting's words, all on one line and with no # after a space,
+    // which would be a note's; written at once too.
+    void set(Key key, const std::string &words);
     // Every setting as `name=value`, space separated, for the log.
     std::string describe();
     // The pickers' three, kHighway and kBand taken again from settings.ini

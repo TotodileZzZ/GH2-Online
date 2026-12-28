@@ -201,10 +201,22 @@ namespace milo
         constexpr uint32_t kTypeNoPixels = 0x2u | 0x4u | 0x8u; // rendered, movie, frame buffer
     }
 
-    // RndText: its font's ObjPtr at +0x114, the pointer 8 in.
+    // RndText: its font's ObjPtr at +0x114, the pointer 8 in; its own
+    // Hmx::Object, as script finds it, the last 0x30 of its 0x1b0
+    // (RndText::NewObject, 0x365fc0).
     namespace text
     {
         constexpr uint32_t kFont = 0x11cu; // RndFont*
+        constexpr uint32_t kObjectBase = 0x180u;
+    }
+
+    // BandLabel: the RndText its type's font is set on (UILabel::DrawShowing,
+    // 0x217ec8), and where it keeps its Hmx::Object (BandLabel::BandLabel,
+    // 0x28dc10).
+    namespace band_label
+    {
+        constexpr uint32_t kText = 0x140u; // RndText*
+        constexpr uint32_t kObjectBase = 0x1a0u;
     }
 
     // RndFont: glyphs are its material's texture (ValidTexture 0x22e4f8).

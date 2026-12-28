@@ -11,6 +11,7 @@
 #include "host/scene_renderer.h"
 #include "host/song_log.h"
 #include "movie/screen.h"
+#include "ui/nick.h"
 #include "render/frame.h"
 #include "render/texture_store.h"
 #include "runtime/ee_scheduler.h"
@@ -950,6 +951,8 @@ namespace gh2
                 settings::set(settings::kFullscreen, event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
             // Fullscreen: Cmd+F on macOS, F11 elsewhere. Not Alt+Enter, since
             // Enter is Start on the keyboard.
+            if (event.type == SDL_EVENT_KEY_DOWN)
+                nick::key(event.key.key, event.key.mod, event.key.repeat);
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && s.window)
             {
 #ifdef __APPLE__

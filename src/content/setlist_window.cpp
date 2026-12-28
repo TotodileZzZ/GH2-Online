@@ -104,4 +104,13 @@ namespace gh2::setlist_window
         moveTo(window, at);
         return window.atRow;
     }
+
+    std::optional<size_t> goTo(Window &window, const std::string &song)
+    {
+        const auto at = rowOf(window, song);
+        if (!at)
+            return std::nullopt;
+        moveTo(window, *at);
+        return window.atRow;
+    }
 }

@@ -357,6 +357,8 @@
                {if {!= $lefty {options get_lefty $s}} {options set_lefty $s $lefty}}
             }
          }
+         ; Online: the other PC shows this one's player by this name.
+         {ghc_online_sync_name}
          {if {< [seat] 0} {$this join}}
          ; A seat changing, a drop taking effect a poll on, draws them again.
          {do
@@ -374,7 +376,13 @@
       (join
          {do
             ($joined {ghc_profile joined [badges]})
-            {if {>= $joined 0} {ghc_profile_screen join $joined {ui current_screen} {ui current_screen}}}
+            ; Unasked, where their nick is kept, and online but for the first
+            ; one in at the main menu.
+            {if {>= $joined 0}
+               {if {! {ghc_profile unasked $joined}}
+                  {ghc_sign_in $joined {ui current_screen} {ui current_screen}}
+               }
+            }
             {>= $joined 0}
          }
       )
@@ -383,7 +391,8 @@
       ; the screen with the dimmer behind, without the dialog's own wall,
       ; light and stickers, so the screen stays where it is. The profile's
       ; name barred across the face's eyes, the seat's ring on its emblem,
-      ; then its rows: CHANGE PROFILE, to the profile screen; the player's
+      ; then its rows: CHANGE PROFILE, to the profile screen, or online their
+      ; nick, to the menu for one (nick.dta); the player's
       ; LEFTY FLIP, ticked in its box; their NOTE SPEED and HWY LENGTH, each
       ; tuned by strumming once picked, a profile's alone
       ; (highway/note_speed.h); then DROP OUT, signing out and freeing the
@@ -423,6 +432,7 @@
             ($key {cond ({== $row ghc_profile_speed} speed) ({== $row ghc_profile_length} length) (TRUE "")})
             ($value {if_else {== $key ""} "" {ghc_profile shown {ghc_profile pref [seat] $key}}})
             {cond
+               ({&& {== $row ghc_profile_change} {ghc_online_on}} {localize ghc_nick_change})
                ({== $key ""} {localize $row})
                ({== $key [tuning]} {sprint {localize $row} "  < " $value " >"})
                (TRUE {sprint {localize $row} "  " $value})
@@ -739,7 +749,10 @@
                      ($seat [seat])
                      {$this shut}
                      {if_else {== $row ghc_profile_change}
-                        {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}}
+                        {if_else {ghc_online_on}
+                           {ghc_who_screen ask $seat {ui current_screen} {ui current_screen} FALSE}
+                           {ghc_profile_screen show $seat {ui current_screen} {ui current_screen}}
+                        }
                         {do
                            ; The drop takes effect a poll on: the corner
                            ; stays blank till poll sees it, never showing
@@ -808,7 +821,7 @@
             ({ghc_pressed $button profile}
                {if {! {$this join}}
                   {if_else {== {ghc_profile holder $player} ""}
-                     {ghc_profile_screen join $player {ui current_screen} {ui current_screen}}
+                     {ghc_sign_in $player {ui current_screen} {ui current_screen}}
                      {$this open $player}
                   }
                }
@@ -908,6 +921,15 @@
       {foreach $o (np_editlater.lbl np_subtitle.lbl)
          {if {$dir exists $o} {{$dir find $o} set_showing $band}}
       }
+      {ghc_nameprof_how HOW_TO_END}
+   }
+}
+; How to end the name, on the sheet under it: GH2's own line, or ours
+; (nick.dta).
+{func ghc_nameprof_how ($how)
+   {do
+      ($dir {nameprof_panel loaded_dir})
+      {if {$dir exists np_howtoend.lbl} {{$dir find np_howtoend.lbl} set_text $how}}
    }
 }
 {amend nameprof_screen
@@ -917,9 +939,13 @@
       {$this turn_off_ambient}
       {{nameprof_panel find nameprof.view} animate (period 1) (range 0 100)}
       {set [prof_ten] {nameprof_panel find profile.ten}}
-      {if {$this get initial_text}
-         {[prof_ten] set_text {$this get initial_text}}
-         {$this set initial_text 0}
+      ; Else none: the sheet stays loaded, with the last name typed on it.
+      {if_else {$this get initial_text}
+         {do
+            {[prof_ten] set_text {$this get initial_text}}
+            {$this set initial_text 0}
+         }
+         {[prof_ten] set_text ""}
       }
       {[zoom_tnm] set_frame {[prof_ten] length}}
       {ghc_nameprof_band TRUE}

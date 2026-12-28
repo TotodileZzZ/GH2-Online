@@ -9,4 +9,9 @@ namespace gh2
     // The HUD's messages one at a time in each place they show, each next
     // one waiting its turn; SONG FAILED first.
     void installHudMessages(PS2Runtime &runtime, const Addresses &addresses);
+
+    // One of the host's own, a token locale::add gave its text, in a player's
+    // place (0 or 1) or the band's, its turn coming as any other's.
+    constexpr int kHudBand = -2; // PlayerSetting kPlayerShared
+    void askHudMessage(int player, const char *token);
 }

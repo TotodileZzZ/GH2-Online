@@ -1,0 +1,256 @@
+; Online, who this PC's player is (ui/nick.h). The splash's Start puts up
+; ghc_who_screen, a menu over the splash (shared/picker.dta): the nick kept,
+; where there is one, one typed in, or a guest. Typing one in is GH2's band
+; naming sheet, ghc_nick_screen, as ghc_nameprofile_screen has it for a
+; profile (profiles.dta), but for the keyboard, which types on it; then,
+; over the sheet, whether to keep it for the next times. Either way it is on
+; to the main menu, where the player's own menu has the same again, to change
+; it. Only the controller of whoever is asked works either.
+
+; {ghc_sign_in $seat $back $next}: seat $seat's player says who they are,
+; joining: on this, or offline on the notebook. Red is back to $back, the
+; seat free again.
+{func ghc_sign_in ($seat $back $next)
+   {if_else {ghc_online_on}
+      {ghc_who_screen ask $seat $back $next TRUE}
+      {ghc_profile_screen join $seat $back $next}
+   }
+}
+{if {! {exists ghc_who_screen}} {new GHScreen ghc_who_screen}}
+{retype ghc_who_screen
+   (
+      (panels meta splash_panel ghc_dim_panel helpbar ghc_pick_panel)
+      (focus splash_panel)
+      (allow_back FALSE)
+      (animate_transition FALSE)
+      (seat 0)
+      (back_screen splash_screen)
+      (next_screen main_screen)
+      ; Whether the seat is joining: backing out frees it.
+      (joining TRUE)
+      ; The row it opens on.
+      (at ghc_nick_kept)
+      (ask
+         ($seat $back $next $joining)
+         {set [seat] $seat}
+         {set [back_screen] $back}
+         {set [next_screen] $next}
+         {set [joining] $joining}
+         {set [at] ghc_nick_kept}
+         {ui goto_screen $this}
+      )
+      (enter
+         {ghc_profile hold 1}
+         ; No demo, nor what it says to press, under a menu.
+         {set $disable_attract_mode TRUE}
+         {{splash_panel find splash_press_start.lbl} set_showing FALSE}
+         {ghc_dim_panel show TRUE}
+         {ghc_pick_panel set title {localize ghc_nick_who}}
+         {ghc_pick_panel open_sticky
+            {if_else {== {ghc_nick kept} ""}
+               (ghc_nick_type ghc_nick_guest)
+               (ghc_nick_kept ghc_nick_type ghc_nick_guest)
+            }
+            [at]
+         }
+         {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+      )
+      (exit
+         {ghc_pick_panel shut}
+         {ghc_dim_panel show FALSE}
+         {{splash_panel find splash_press_start.lbl} set_showing TRUE}
+         ; The splash's minute to its demo starts over.
+         {set $enter_time {taskmgr ui_seconds}}
+         {set $disable_attract_mode FALSE}
+         {ghc_profile hold 0}
+      )
+      (ghc_option_text
+         ($option)
+         {cond
+            ({== $option ghc_nick_kept} {ghc_nick kept})
+            ({&& {== $option ghc_nick_type} {!= {ghc_nick kept} ""}} {localize ghc_nick_other})
+            (TRUE {localize $option})
+         }
+      )
+      (ghc_chose
+         ($option)
+         {ghc_select}
+         {set [at] $option}
+         {cond
+            ({== $option ghc_nick_type} {ui goto_screen ghc_nick_screen})
+            ({== $option ghc_nick_kept}
+               {ghc_nick take [seat] {ghc_nick kept} 1}
+               {ui goto_screen [next_screen]}
+            )
+            (TRUE
+               {ghc_profile pick [seat] -1}
+               {ui goto_screen [next_screen]}
+            )
+         }
+      )
+      (BUTTON_DOWN_MSG
+         {cond
+            ({|| {!= $player_num [seat]} {ui in_transition}} TRUE)
+            ({|| {== $button kPad_Tri} {== $button kPad_Select}}
+               {if [joining] {ghc_profile drop [seat]}}
+               {ghc_back}
+               {ui goto_screen [back_screen]}
+               TRUE
+            )
+            (TRUE {ghc_pick_button $button} TRUE)
+         }
+      )
+   )
+}
+{if {! {exists ghc_nick_screen}} {new GHScreen ghc_nick_screen}}
+{retype ghc_nick_screen
+   (
+      (panels meta nameprof_panel ghc_dim_panel helpbar ghc_pick_panel)
+      (focus nameprof_panel)
+      (allow_back FALSE)
+      ; How many letters the sheet takes for a band or a profile; a nick's
+      ; are fewer (ui/nick_text.h).
+      (room 20)
+      ; Whether its wheel of letters is out, for a controller; whether it is
+      ; asking to keep the nick; that nick; and whether the help bar is the
+      ; keyboard's.
+      (wheel TRUE)
+      (asking FALSE)
+      (nick "")
+      (keys 0)
+      (ten {nameprof_panel find profile.ten})
+      (enter
+         {ghc_profile hold 1}
+         {{nameprof_panel find nameprof.view} set_frame 0}
+         {$this turn_off_ambient}
+         {{nameprof_panel find nameprof.view} animate (period 1) (range 0 100)}
+         {nameprof_screen set prof_ten {$this ten}}
+         {nameprof_screen set zoom_tnm {nameprof_panel find nameprof.tnm}}
+         {set [room] {ghc_nick room {$this ten} {ghc_nick longest}}}
+         {{$this ten} set_text ""}
+         {{nameprof_panel find nameprof.tnm} set_frame 0}
+         {ghc_nameprof_band FALSE}
+         {ghc_profile_title nameprof_panel np_title.mesh sp_title.lbl ghc_nick_title}
+         {ghc_nameprof_how ghc_nick_how}
+         {set [wheel] TRUE}
+         {set [asking] FALSE}
+         {ghc_nick type 1}
+      )
+      (exit
+         {ghc_nick type 0}
+         {ghc_nick room {$this ten} [room]}
+         {ghc_pick_panel shut}
+         {ghc_dim_panel show FALSE}
+         {ghc_profile hold 0}
+      )
+      (TRANSITION_COMPLETE_MSG
+         {{$this ten} resume_input}
+         {$this help}
+      )
+      (help
+         {set [keys] {ghc_nick keys}}
+         {if_else [keys]
+            {helpbar set_display ((fret1 ghc_nick_done) (fret2 help_back))}
+            {do
+               ($bar {array 0})
+               {get_text_entry_help_text $bar {$this ten} TRUE}
+               {push_back $bar (start ghc_nick_done)}
+               {helpbar set_display $bar}
+            }
+         }
+      )
+      ; What the keyboard did, which has no use for the wheel: that is put
+      ; away till a controller's next press. And the help bar, as the player
+      ; goes from the one to the other.
+      (poll
+         {if {! {'||' [asking] {ui in_transition}}}
+            {switch {ghc_nick next {{$this ten} get_text} {{$this ten} length}}
+               (text
+                  {if_else {> {ghc_nick length} {{$this ten} length}} {ghc_select} {ghc_back}}
+                  ; The paper's zoom first, which goes from the old length.
+                  {nameprof_screen update_nameprof {ghc_nick length}}
+                  {{$this ten} set_text {ghc_nick text}}
+                  {ghc_nick unwheel {$this ten}}
+                  {set [wheel] FALSE}
+               )
+               (end {$this done})
+               (leave {$this leave})
+            }
+            {if {!= [keys] {ghc_nick keys}} {$this help}}
+         }
+      )
+      (take_wheel
+         {{$this ten} resume_input}
+         {set [wheel] TRUE}
+      )
+      (leave
+         {ghc_back}
+         {ui goto_screen ghc_who_screen}
+      )
+      ; Typed in: whether to keep it.
+      (done
+         {set [nick] {ghc_nick tidy {{$this ten} get_text}}}
+         {if_else {== [nick] ""}
+            {ghc_nick say {localize ghc_nick_empty}}
+            {do
+               {ghc_select}
+               {set [asking] TRUE}
+               {ghc_nick type 0}
+               {ghc_dim_panel show TRUE}
+               {ghc_pick_panel set title {localize ghc_nick_keep}}
+               {ghc_pick_panel open_sticky (ghc_nick_yes ghc_nick_no) ghc_nick_yes}
+               {helpbar set_display ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+            }
+         }
+      )
+      (ghc_option_text ($option) {localize $option})
+      (ghc_chose
+         ($option)
+         {ghc_select}
+         {set [asking] FALSE}
+         {ghc_nick take {ghc_who_screen get seat} [nick] {== $option ghc_nick_yes}}
+         {ui goto_screen {ghc_who_screen get next_screen}}
+      )
+      (TEXT_ENTRY_MSG {$this done} kDataUnhandled)
+      (BUTTON_DOWN_MSG
+         {do
+            ($length {{$this ten} length})
+            {cond
+               ({!= $player_num {ghc_who_screen get seat}} TRUE)
+               ({ui in_transition} TRUE)
+               ([asking]
+                  {ghc_pick_button $button}
+                  ; Red is back to the sheet, and its typing; a pick is off it.
+                  {if {&& [asking] {! {ghc_pick_panel get open}}}
+                     {set [asking] FALSE}
+                     {ghc_dim_panel show FALSE}
+                     {ghc_nick type 1}
+                     {$this help}
+                  }
+                  TRUE
+               )
+               ({&& {== $button kPad_Tri} {== $length 0}}
+                  {$this leave}
+                  TRUE
+               )
+               ; Green picks no letter that was not on show.
+               ({&& {== $button kPad_X} {! [wheel]}}
+                  {$this take_wheel}
+                  TRUE
+               )
+               (TRUE
+                  {$this take_wheel}
+                  {if {|| {== $button kPad_Tri} {== $button kPad_X}}
+                     {nameprof_screen update_nameprof
+                        {if_else {== $button kPad_X} {min {'+' $length 1} {ghc_nick longest}} {'-' $length 1}}}
+                  }
+                  kDataUnhandled
+               )
+            }
+         }
+      )
+      (SELECT_START_MSG {$this help} kDataUnhandled)
+      (SELECT_MSG {ghc_select})
+      (SCREEN_BACK_MSG {$this help} kDataUnhandled)
+   )
+}

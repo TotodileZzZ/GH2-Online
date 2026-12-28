@@ -19,7 +19,8 @@
 ; is let go, green tells the screen the row picked, (ghc_chose ($option)),
 ; or takes a value's row up (ghc_pick_edit), and select or red shuts it.
 ; Its rows' text is the screen's
-; (ghc_option_text ($option)), a setlist's name otherwise.
+; (ghc_option_text ($option)), a setlist's name otherwise. A line of text its
+; screen sets first, title, goes over the rows, till it shuts.
 {if {! {exists ghc_pick_panel}} {new GHPanel ghc_pick_panel}}
 {retype ghc_pick_panel
    (
@@ -42,6 +43,9 @@
       (top 0)
       (open FALSE)
       (sticky FALSE)
+      ; Its size against the help bar's.
+      (title '')
+      (title_size 1.3)
       ; open_held's: the fret held, whether the screen names the rows, its
       ; messages for a row's text, the pick and a tap (none for none),
       ; whether it shows yet, and the polls it waits to.
@@ -72,9 +76,14 @@
       ; thousands of sections, all measured, would hold up a frame for a
       ; second.
       (chunk 16)
+      ; The notice up in the list's place, '' for none; and how far over the
+      ; middle, which its screen sets.
+      (noted '')
+      (note_z 0)
       (enter
          {$this build}
          {$this shut}
+         {set [noted] ''}
       )
       ; The rows, each the help bar's text copied, and the boxes; the help
       ; bar's own stays out of sight.
@@ -94,6 +103,12 @@
                {{$this find $row} set draw_order 2}
                {helpbar.view insert (objects 0) {$this find $row}}
             }
+            {new Text pick_title.txt}
+            {{$this find pick_title.txt} copy help_bar.txt 0}
+            {{$this find pick_title.txt} set_local_scale [title_size] [title_size] [title_size]}
+            {{$this find pick_title.txt} set_wrap_width 10000}
+            {{$this find pick_title.txt} set draw_order 2}
+            {helpbar.view insert (objects 0) {$this find pick_title.txt}}
             ; Drawn with the help bar's own: the box, then the fill, then
             ; the text.
             {foreach $box [boxes]
@@ -124,8 +139,10 @@
       )
       ; How many rows show: the options, or as many as there are rows.
       (visible {min {size [options]} {size [rows]}})
-      ; That row's height on screen, the list's middle at 0.
-      (row_z ($i) {'*' [height] {'-' {/ {'-' {$this visible} 1} 2.0} $i}})
+      ; That row's height on screen, the list's middle at 0, its title a row
+      ; of it.
+      (titled {if_else {== [title] ''} 0 1})
+      (row_z ($i) {'*' [height] {'-' {/ {'-' {'-' {$this visible} {$this titled}} 1} 2.0} $i}})
       ; Open on those options with that one picked, in the middle of the
       ; rows where the list is longer than they are.
       (open_with
@@ -143,7 +160,7 @@
          {do
             ($n {size $options})
             ($from {max 0 {'-' [first] {int {/ [chunk] 2}}}})
-            ($widest 0)
+            ($widest {'*' [title_size] {help_bar.txt get_string_width [title]}})
             {foreach_int $k 0 {min $n [chunk]}
                {do
                   ($wide {'*' [size]
@@ -186,7 +203,10 @@
       ; The box, and the rows from the top one, the picked one filled.
       (reveal
          {set [shown] TRUE}
-         {$this stretch pick_bg 0 {'+' {'*' [height] {$this visible}} 12} [end]}
+         {$this stretch pick_bg 0 {'+' {'*' [height] {'+' {$this visible} {$this titled}}} 12} [end]}
+         {pick_title.txt set_text [title]}
+         {pick_title.txt set_local_pos {/ [width] -2.0} 0 {$this row_z -1}}
+         {pick_title.txt set_showing {$this titled}}
          {$this fill}
          {$this paint}
       )
@@ -242,9 +262,11 @@
             {ghc_box_color $this pick_fill 1 1 1 0.25}
          }
          {foreach $o [rows] {{$this find $o} set_showing FALSE}}
+         {pick_title.txt set_showing FALSE}
          {foreach $box [boxes] {ghc_box_show $this {elem $box 0} FALSE}}
          {set [open] FALSE}
          {set [sticky] FALSE}
+         {set [title] ''}
          {set [held] {ghc_held pick}}
          {set [labelled] FALSE}
          {set [text_msg] ghc_option_text}
@@ -261,9 +283,62 @@
                   [size] {'-' [width] {'*' 2 [margin]}} {/ [marquee] [marquee_polls]}}}
          }
       )
+      ; What the two PCs online wait for (ui/online_songs.h): a line, and a
+      ; smaller one under it, on a box of their own over the middle of the
+      ; screen. Made the first time there is one.
+      (note_make
+         {foreach $line ((ghc_note.txt 1.8) (ghc_note_under.txt 1.2))
+            {do
+               ($name {elem $line 0})
+               ($scale {elem $line 1})
+               {new Text $name}
+               {{$this find $name} copy help_bar.txt 0}
+               {{$this find $name} set_local_scale $scale $scale $scale}
+               {{$this find $name} set draw_order 4}
+               {helpbar.view insert (objects 0) {$this find $name}}
+            }
+         }
+         {ghc_box_make $this ghc_note {help_box_mid.mesh get trans_parent} 3}
+         {ghc_box_color $this ghc_note 0 0 0 0.875}
+         {foreach $part ("_left.mesh" "_mid.mesh" "_right.mesh")
+            {helpbar.view insert (objects 0) {$this find {sprint ghc_note $part}}}
+         }
+         {helpbar.view sort_draws}
+         {{$this loaded_dir} sync_objects}
+      )
+      (note
+         ($text $under)
+         {set [noted] $text}
+         {if {&& {!= $text ''} {! {$this find ghc_note.txt FALSE}}} {$this note_make}}
+         {if {$this find ghc_note.txt FALSE}
+            {do
+               ($wide {'*' 1.8 {help_bar.txt get_string_width $text}})
+               ($wide_under {'*' 1.2 {help_bar.txt get_string_width $under}})
+               ($most {max $wide $wide_under})
+               ($two {!= $under ''})
+               {{$this find ghc_note.txt} set_text $text}
+               {{$this find ghc_note.txt} set_local_pos {/ $wide -2.0} 0 {'+' [note_z] {if_else $two 13 0}}}
+               {{$this find ghc_note_under.txt} set_text $under}
+               {{$this find ghc_note_under.txt} set_local_pos {/ $wide_under -2.0} 0 {'+' [note_z] -20}}
+               {ghc_box_put $this ghc_note
+                  {'-' {/ $most -2.0} {'+' [margin] [end]}}
+                  0
+                  [note_z]
+                  {'+' $most {'*' 2 {'+' [margin] [end]}}}
+                  {if_else $two 84 52}
+                  [end]
+                  [end]
+               }
+               {{$this find ghc_note.txt} set_showing {!= $text ''}}
+               {{$this find ghc_note_under.txt} set_showing $two}
+               {ghc_box_show $this ghc_note {!= $text ''}}
+            }
+         }
+      )
       ; Shown once its fret has been held a moment; let go, the pick, or
       ; the tap, to the screen.
       (poll
+         {if {!= [noted] {ghc_online_note line}} {$this note {ghc_online_note line} {ghc_online_note under}}}
          {if {&& [open] [shown]} {$this scroll_picked}}
          {if {&& [open] {! [sticky]}}
             {if_else {pad_held [held]}

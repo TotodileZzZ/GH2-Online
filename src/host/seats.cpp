@@ -65,7 +65,10 @@ namespace gh2::input
     void Seats::seat(const std::vector<Read> &all, Mode mode, uint64_t nowMs, bool held)
     {
         std::vector<Read> reads;
-        std::copy_if(all.begin(), all.end(), std::back_inserter(reads), [](const Read &r) { return !r.keyboard(); });
+        // The keyboard takes no seat (input.cpp drives P1 with it), and the
+        // network P2 is pinned below, out of the rules that follow.
+        std::copy_if(all.begin(), all.end(), std::back_inserter(reads),
+                     [&](const Read &r) { return !r.keyboard() && r.id != m_pinSeat; });
         const bool playersStep = mode == Mode::kPlayers, joins = playersStep || mode == Mode::kJoin;
         // Only devices here are remembered, and a seat's while it is away.
         const auto here = [&](const DeviceId &id) {
@@ -92,6 +95,36 @@ namespace gh2::input
         // stay whose they are until it shuts.
         if (mode == Mode::kControllers || inSong(mode) || held)
             return;
+
+        // The network player (online.cpp) never joins the normal way: it sits
+        // at m_pinIdx, and the local player in the other of the two seats.
+        // seatPlugged then lets GH2 read that port. It is kept out of
+        // `reads`, so the rules below never move it.
+        const bool pinnedHere =
+            !m_pinSeat.none() &&
+            std::any_of(all.begin(), all.end(), [&](const Read &r) { return r.id == m_pinSeat; });
+        // The local player's seat: the other of the two when pinned, else P1.
+        const int localIdx = m_pinSeat.none() ? 0 : (m_pinIdx == 0 ? 1 : 0);
+        if (pinnedHere && m_seats[m_pinIdx] != m_pinSeat)
+        {
+            for (DeviceId &id : m_seats)
+                if (id == m_pinSeat)
+                    id = DeviceId{};
+            // Whoever sat there is the local player, in the other seat now.
+            if (!m_seats[m_pinIdx].none() && m_seats[localIdx].none())
+            {
+                m_seats[localIdx] = m_seats[m_pinIdx];
+                ++m_trades;
+                std::cerr << "[input] P" << m_pinIdx + 1 << " is P" << localIdx + 1 << std::endl;
+            }
+            m_seats[m_pinIdx] = m_pinSeat;
+            for (const Read &r : all)
+                if (r.id == m_pinSeat)
+                {
+                    std::cerr << "[input] P" << m_pinIdx + 1 << ": " << r.name << ", " << kindName(r.kind) << std::endl;
+                    break;
+                }
+        }
 
         // Each seat's own device first, then one of its model, so two the
         // same are not swapped by the order SDL lists them in.
@@ -125,8 +158,10 @@ namespace gh2::input
             for (size_t i = 0; i < reads.size(); ++i)
                 if (pressed[i])
                 {
-                    std::fill(std::begin(m_seats), std::end(m_seats), DeviceId{});
-                    sit(0, reads[i], false);
+                    for (DeviceId &id : m_seats)
+                        if (id != m_pinSeat)
+                            id = DeviceId{};
+                    sit(localIdx, reads[i], false);
                     break;
                 }
         }
@@ -143,11 +178,11 @@ namespace gh2::input
                 if (started[i] && !seatedStart && joins && free >= 0)
                     sit(free, reads[i], true);
                 else if (started[i] && !seatedStart && !joins)
-                    sit(0, reads[i], true);
+                    sit(localIdx, reads[i], true);
                 // One player: whatever they last pressed is theirs, the press
                 // playing as it would on it.
                 else if (solo && !playersStep && pressed[i] && !seatedPress)
-                    sit(0, reads[i], false);
+                    sit(localIdx, reads[i], false);
             }
         }
         if (playersStep)
@@ -158,7 +193,8 @@ namespace gh2::input
             for (size_t i = 0; i < reads.size(); ++i)
             {
                 const int seat = seatOf(reads[i].id);
-                if (seat >= 0 && seated > 1 && (down[i] & pad::kTriangle))
+                if (seat >= 0 && seated > 1 && (down[i] & pad::kTriangle) &&
+                    m_seats[(seat + seated - 1) % seated] != m_pinSeat)
                     trade(seat, (seat + seated - 1) % seated, reads[i]);
             }
         }
@@ -168,7 +204,7 @@ namespace gh2::input
         if (nowMs < m_restoreUntilMs)
             return;
         for (int seat = 0; seat + 1 < kSeats; ++seat)
-            if (m_seats[seat].none() && !m_seats[seat + 1].none())
+            if (m_seats[seat].none() && !m_seats[seat + 1].none() && m_seats[seat + 1] != m_pinSeat)
             {
                 std::swap(m_seats[seat], m_seats[seat + 1]);
                 if (seat == 0)
@@ -176,7 +212,10 @@ namespace gh2::input
                 std::cerr << "[input] P" << seat + 2 << " is P" << seat + 1 << std::endl;
             }
 
-        // A scenario's devices are not the player's to remember.
+        // A scenario's devices are not the player's to remember, nor is the
+        // seat the network player leaves them.
+        if (!m_pinSeat.none())
+            return;
         std::map<std::string, std::string> now;
         for (int seat = 0; seat < kSeats; ++seat)
             if (!m_seats[seat].none() && m_seats[seat].backend != DeviceId::kScripted)
@@ -241,6 +280,18 @@ namespace gh2::input
                 std::cerr << "[input] P" << seat + 1 << ": " << (pad ? "pad" : "guitar") << " mode" << std::endl;
             m_pad[seat] = pad;
         }
+    }
+
+    void Seats::pinSeat(const DeviceId &id, int seat)
+    {
+        if (id != m_pinSeat && !m_pinSeat.none())
+            if (const int was = seatOf(m_pinSeat); was >= 0)
+            {
+                m_seats[was] = {};
+                m_away[was] = false;
+            }
+        m_pinSeat = id;
+        m_pinIdx = seat;
     }
 
     void Seats::leave(int seat)

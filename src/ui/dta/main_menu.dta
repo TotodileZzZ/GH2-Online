@@ -53,6 +53,9 @@
          ; game's: GH2's again.
          {campaigns venues_from {campaigns live}}
          {set $main_entered TRUE}
+         ; Back at the main menu, out of the online lobby: each PC drives its
+         ; own menus again (net/online.h).
+         {ghc_online_leave}
          {$this reset_player_settings}
          {if {! [already_entered]}
             {lick_attach}
@@ -160,7 +163,14 @@
                {set $ghc_qp_row ghc_play.btn}
                {ui goto_screen ghc_qp_setup_screen}
             )
-            (main_multiplayer.btn {ui goto_screen multi_screen})
+            ; Online, whether to host or to join comes first, over this menu
+            ; (main_screen's ghc_online_ask).
+            (main_multiplayer.btn
+               {if_else {ghc_online_on}
+                  {main_screen ghc_online_ask ghc_online_ask_host}
+                  {ui goto_screen multi_screen}
+               }
+            )
             (main_tutorial.btn {ui goto_screen training_screen})
             (main_options.btn {ui goto_screen options_screen})
             ; As the win screen leaves (endgame.dta): fade to black over a
@@ -180,6 +190,7 @@
          ; Always: Multiplayer's screen is where the second player joins
          ; (players.dta).
          {$this enable main_multiplayer.btn}
+         {main_screen ghc_online_poll}
          {main_msg.view set_showing
             {< {taskmgr ui_seconds} {$this get msg_last_frame}}
          }
@@ -257,6 +268,7 @@
          {set $ghc_practice_from FALSE}
          ; Song speed is quickplay's and practice's alone.
          {song_speed set 100}
+         {set [online_at] none}
          {$this ghc_help}
          ; Who holds each seat, in the corner (profiles.dta), where a
          ; controller's Start joins.
@@ -265,6 +277,7 @@
          {ghc_profile joins 1}
       )
       (exit
+         {if {!= [online_at] none} {$this ghc_online_shut}}
          {ghc_profile joins 0}
          {ghc_profile_panel leave}
          {ghc_profile_panel set badges FALSE}
@@ -282,8 +295,91 @@
             {ghc_helpbar help_continue none $actions help_updown}
          }
       )
+      ; Multiplayer online (net/online.h): a menu over this one (picker.dta)
+      ; asks whether its player hosts or joins, [online_at] ask; to join, it
+      ; is then who is hosting, by name, as they come and go, rooms. Who
+      ; hosts goes on to Multiplayer's screen as P1, and waits there; who
+      ; picks a host, as P2.
+      (online_at none)
+      (ghc_online_menu
+         ($at $title $options $current)
+         {set [online_at] $at}
+         {ghc_profile hold 1}
+         {ghc_dim_panel show TRUE}
+         {ghc_pick_panel set title {localize $title}}
+         {ghc_pick_panel open_sticky $options $current}
+         {$this ghc_help_set ((fret1 help_select) (fret2 help_back) (strum help_updown))}
+      )
+      (ghc_online_ask
+         ($current)
+         {ghc_online_rooms look 0}
+         {$this ghc_online_menu ask ghc_online_ask (ghc_online_ask_host ghc_online_ask_join) $current}
+      )
+      ; None to pick yet is a row that says so, 0. The one that was picked
+      ; still is, whatever comes or goes.
+      (ghc_online_show
+         {do
+            ($rooms {array 0})
+            ($was 0)
+            {if {== [online_at] rooms} {set $was {elem {ghc_pick_panel get options} {ghc_pick_panel get picked}}}}
+            {foreach_int $i 0 {ghc_online_rooms size} {push_back $rooms {ghc_online_rooms number $i}}}
+            {if {== {size $rooms} 0} {push_back $rooms 0}}
+            {$this ghc_online_menu rooms ghc_online_pick_host $rooms $was}
+         }
+      )
+      (ghc_online_poll {if {&& {== [online_at] rooms} {ghc_online_rooms changed}} {$this ghc_online_show}})
+      (ghc_online_shut
+         {ghc_online_rooms look 0}
+         {set [online_at] none}
+         {ghc_pick_panel shut}
+         {ghc_dim_panel show FALSE}
+         {ghc_profile hold 0}
+         {$this ghc_help}
+      )
+      (ghc_option_text
+         ($option)
+         {if_else {== [online_at] rooms} {ghc_online_rooms row $option} {localize $option}}
+      )
+      (ghc_chose
+         ($option)
+         {cond
+            ({== [online_at] rooms}
+               {if {ghc_online_join $option}
+                  {ghc_select}
+                  {$this ghc_online_shut}
+                  {ui goto_screen multi_screen}
+               }
+            )
+            ({== $option ghc_online_ask_host}
+               {ghc_select}
+               {ghc_online_host}
+               {$this ghc_online_shut}
+               {ui goto_screen multi_screen}
+            )
+            (TRUE
+               {ghc_select}
+               {ghc_online_rooms look 1}
+               {$this ghc_online_show}
+            )
+         }
+      )
+      ; A press while it is up is its own; red is a step back.
+      (ghc_online_button
+         ($button)
+         {cond
+            ({== [online_at] none} FALSE)
+            ({ui in_transition} TRUE)
+            ({|| {== $button kPad_Tri} {== $button kPad_Select}}
+               {ghc_back}
+               {if_else {== [online_at] rooms} {$this ghc_online_ask ghc_online_ask_join} {$this ghc_online_shut}}
+               TRUE
+            )
+            (TRUE {ghc_pick_button $button})
+         }
+      )
       (BUTTON_DOWN_MSG
          {cond
+            ({$this ghc_online_button $button} TRUE)
             ({ghc_profile_panel button $player_num $button} TRUE)
             ({ghc_pick_button $button} TRUE)
             ({&& {ghc_pressed $button pick} {> {size {ghc_themes}} 1}}
@@ -330,7 +426,8 @@
          {set $entering_attract_mode FALSE}
          {set $disable_attract_mode FALSE}
          {lick_attach}
-         {synth play_sequence meta_lick}
+         ; Under the menu for a nick too (nick.dta), without its lick.
+         {if {== {{ui current_screen} name} splash_screen} {synth play_sequence meta_lick}}
       )
       (poll
          {if {&& {! $entering_attract_mode} {! {ui in_transition}}}
@@ -351,13 +448,18 @@
          {game_screen set attract_mode TRUE}
          {ui goto_screen loading_screen}
       )
-      ; Start only, which signs P1 in on the notebook, then the main menu.
+      ; Start only, which signs P1 in, on the notebook or online on a menu
+      ; for their nick, then the main menu.
       ; Joining: backing out to here frees P1, for whichever controller
       ; presses Start next.
       (BUTTON_DOWN_MSG
          {if {ghc_pressed $button profile}
             {ghc_select}
-            {ghc_profile_screen join 0 splash_screen main_screen}
+            ; Not asked, where their nick is kept (nick.dta).
+            {if_else {ghc_nick known 0}
+               {ui goto_screen main_screen}
+               {ghc_sign_in 0 splash_screen main_screen}
+            }
          }
       )
    )

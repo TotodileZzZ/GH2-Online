@@ -21,8 +21,10 @@
 #include "host/log.h"
 #include "host/song_log.h"
 #include "milo/layout.h"
+#include "net/online.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "ui/online_menus.h"
 
 #include <algorithm>
 #include <cmath>
@@ -70,12 +72,15 @@ namespace gh2
         {
             const uint32_t returnTo = GPR_U32(ctx, 31);
             const int port = static_cast<int>(getRegU32(ctx, 4));
-            if (port >= 0 && port < kSeats && seatPlugged(port))
+            // A song both online PCs play waits for no controller, so a seat
+            // whose own is gone reads as one with nothing pressed.
+            if (port >= 0 && port < kSeats && (seatPlugged(port) || (port < kPlayers && online::sharing())))
             {
                 // Its seat's guitar, idle until a device sits in it; a
                 // gamepad in a song lets go of D-Left, so GH2 reads it as
                 // the analog pad it is and plays it as one.
-                const HostPad pad = hostPad(port);
+                HostPad pad = hostPad(port);
+                online_menus::padRead(rdram, ctx, runtime, port, pad);
                 uint16_t pressed = static_cast<uint16_t>(pad.pressed | (pad.joypad ? 0u : pad::kLeft));
                 if (port == 0)
                 {
@@ -131,7 +136,9 @@ namespace gh2
             if (call.symbol(1) == "whammy")
                 return {hostPad().ly < 0x40 ? 1u : 0u, script::kInt};
             const uint16_t bit = padButton(call.symbol(1));
-            const uint16_t pressed = hostPad().pressed | s_scripted.load(std::memory_order_relaxed);
+            // Online as the game last read it, which is later than its player
+            // pressed it (ui/online_menus.h).
+            const uint16_t pressed = online_menus::held(hostPad()).pressed | s_scripted.load(std::memory_order_relaxed);
             return {bit != 0u && (pressed & bit) != 0u ? 1u : 0u, script::kInt};
         }
 

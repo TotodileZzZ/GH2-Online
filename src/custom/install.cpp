@@ -29,20 +29,20 @@
 
 namespace gh2
 {
+    // Beside settings.ini: the executable's folder when portable, else the
+    // user data directory, and a test run's own.
+    std::filesystem::path custom::ownFolder()
+    {
+        const std::filesystem::path dir(settings::besideSettings("songs"));
+        std::error_code error;
+        std::filesystem::create_directories(dir, error);
+        return dir;
+    }
+
     namespace
     {
         namespace fs = std::filesystem;
         using namespace custom;
-
-        // Beside settings.ini: the executable's folder when portable, else
-        // the user data directory, and a test run's own.
-        fs::path ownFolder()
-        {
-            const fs::path dir = fs::path(settings::besideSettings("songs"));
-            std::error_code error;
-            fs::create_directories(dir, error);
-            return dir;
-        }
 
         // A folder as it is pasted: in quotes (Windows' Copy as path, some
         // terminals), or shell-escaped, its spaces, brackets and so on each

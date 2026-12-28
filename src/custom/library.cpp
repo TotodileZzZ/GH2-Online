@@ -17,6 +17,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <span>
 #include <sstream>
 #include <thread>
 #include <unordered_map>
@@ -37,6 +38,10 @@ namespace gh2::custom
             "drums",   "drums_1", "drums_2", "drums_3", "drums_4", "crowd",
             "vocals_explicit", "vocals_1_explicit", "vocals_2_explicit", "crowd_explicit",
         };
+        const char *const kSounds[] = {".ogg", ".opus", ".mp3", ".wav", ".aiff"};
+        // The first of each a song has is the one read.
+        const char *const kCharts[] = {"notes.mid", "notes.chart"};
+        const char *const kArts[] = {"album.png", "album.jpg", "album.jpeg"};
 
         int64_t written(const fs::path &file)
         {
@@ -80,11 +85,12 @@ namespace gh2::custom
             std::function<std::string(const std::string &name, size_t most)> read;
         };
 
-        // Of `names`, the first the song has, as it spells it; empty if none.
-        std::string firstOf(const Source &source, std::initializer_list<std::string> names)
+        // Of `names`, each after `before`, the first the song has, as it
+        // spells it; empty if none.
+        std::string firstOf(const Source &source, std::span<const char *const> names, const std::string &before = "")
         {
-            for (const std::string &name : names)
-                if (const auto it = source.names.find(name); it != source.names.end())
+            for (const char *name : names)
+                if (const auto it = source.names.find(before + name); it != source.names.end())
                     return it->second;
             return {};
         }
@@ -155,22 +161,19 @@ namespace gh2::custom
         }
 
         // Its notes.mid, else its notes.chart, as named there; none if neither.
-        std::string chartIn(const Source &source) { return firstOf(source, {"notes.mid", "notes.chart"}); }
+        std::string chartIn(const Source &source) { return firstOf(source, kCharts); }
 
         // Its stems, as named there, in kStems' order.
         std::vector<std::string> stemsIn(const Source &source)
         {
             std::vector<std::string> stems;
             for (const char *stem : kStems)
-                if (std::string name = firstOf(source, {std::string(stem) + ".ogg", std::string(stem) + ".opus",
-                                                        std::string(stem) + ".mp3", std::string(stem) + ".wav",
-                                                        std::string(stem) + ".aiff"});
-                    !name.empty())
+                if (std::string name = firstOf(source, kSounds, stem); !name.empty())
                     stems.push_back(std::move(name));
             return stems;
         }
 
-        std::string artIn(const Source &source) { return firstOf(source, {"album.png", "album.jpg", "album.jpeg"}); }
+        std::string artIn(const Source &source) { return firstOf(source, kArts); }
 
         // The lead part's expert's (else its highest's) beats a minute as
         // the band plays it, from its first note to its last; 0 if none.
@@ -292,6 +295,19 @@ namespace gh2::custom
     Song read(const fs::path &dir, const std::string &chartName)
     {
         return isPackage(dir) ? readPackage(dir) : readFolder(dir, chartName, list(dir));
+    }
+
+    bool readsFile(const std::string &name)
+    {
+        const auto among = [&](std::span<const char *const> names)
+        { return std::find(names.begin(), names.end(), name) != names.end(); };
+        return name == "song.ini" || among(kCharts) || among(kArts) ||
+               std::any_of(std::begin(kStems), std::end(kStems),
+                           [&](const std::string &stem)
+                           {
+                               return std::any_of(std::begin(kSounds), std::end(kSounds),
+                                                  [&](const char *sound) { return name == stem + sound; });
+                           });
     }
 
     bool isPackage(const fs::path &path) { return lower(utf8(path.extension())) == ".sng"; }

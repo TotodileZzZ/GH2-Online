@@ -56,6 +56,13 @@ namespace gh2::save
     // so whichever had it last forgets it).
     std::optional<int> seatProfile(int seat);
     void keepSeatProfile(int seat, std::optional<int> profile);
+    // Its player a guest who goes by `name` this run; and that name, "" for
+    // a guest with none, or no guest.
+    void keepSeatGuest(int seat, const std::string &name);
+    std::string seatGuest(int seat);
+    // It plays as the profile of that name, any case, made in a free row if
+    // there is none; with no row free, as a guest by it.
+    void signInAs(int seat, const std::string &name);
     // Whether seat `seat` has picked a profile or guest this run; and its
     // player signing out, dropping out.
     bool seatSignedIn(int seat);

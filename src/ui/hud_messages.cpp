@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <vector>
 
 namespace gh2
 {
@@ -37,7 +38,7 @@ namespace gh2
         // keys, each a vector of 32-byte keys with their frame at +0x10.
         constexpr uint32_t kKeysOwner = 0x60u;
         constexpr uint32_t kKeyLists[] = {0x28u, 0x38u, 0x48u}; // turns, places, sizes
-        constexpr int32_t kBand = -2;       // PlayerSetting kPlayerShared
+        constexpr int32_t kBand = kHudBand;
 
         constexpr float kGap = 0.15f;
 
@@ -49,6 +50,13 @@ namespace gh2
         // Each player's, then the band's.
         std::array<std::deque<Waiting>, 3> s_waiting;
         std::array<float, 3> s_freeAt{};
+        // askHudMessage's, until the next poll has their symbols.
+        struct Asked
+        {
+            int32_t player;
+            const char *token;
+        };
+        std::vector<Asked> s_asked;
 
         const Addresses *s_addresses = nullptr;
         PS2Runtime::RecompiledFunction s_original = nullptr;
@@ -155,6 +163,10 @@ namespace gh2
         {
             const EntryArgs args(ctx);
             const uint32_t hud = GPR_U32(ctx, 4);
+            for (const Asked &asked : s_asked)
+                s_waiting[place(rdram, hud, asked.player)].push_back(
+                    {asked.player, script::symbol(rdram, ctx, runtime, asked.token)});
+            s_asked.clear();
             for (size_t at = 0; at < s_waiting.size(); ++at)
                 if (!s_waiting[at].empty() && now(rdram) >= s_freeAt[at])
                 {
@@ -174,10 +186,13 @@ namespace gh2
                 s_songFailed = script::symbol(rdram, ctx, runtime, "song_failed");
             for (auto &waiting : s_waiting)
                 waiting.clear();
+            s_asked.clear();
             s_freeAt.fill(0.0f);
             args.restore(ctx);
         }
     }
+
+    void askHudMessage(int player, const char *token) { s_asked.push_back({player, token}); }
 
     void installHudMessages(PS2Runtime &runtime, const Addresses &addresses)
     {

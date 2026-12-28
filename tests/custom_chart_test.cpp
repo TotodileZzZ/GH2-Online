@@ -11,6 +11,7 @@
 #include "custom/gh2_chart.h"
 #include "custom/index.h"
 #include "custom/library.h"
+#include "custom/share.h"
 #include "custom/song_facts.h"
 #include "custom/song_ini.h"
 #include "custom/stage/stage.h"
@@ -1862,6 +1863,126 @@ namespace
         fs::remove_all(root);
     }
 
+    // A song sent to another PC is a folder of its own there, the same but
+    // for what the game does not read; what did not come as it was sent is
+    // nothing there, nor is anything with a name that is not a song's.
+    void shared()
+    {
+        const fs::path root = fs::temp_directory_path() / "ghc_share_test", there = root / "there" / "Online";
+        fs::remove_all(root);
+        fs::create_directories(root / "here");
+        const std::string ini = "[song]\nname = A\xc3\xa7\xc3\xa3o: Sim/N\xc3\xa3o?\nartist = <b>Some</b>one...\n"
+                                "charter = Me\nhopo_frequency = 100\n";
+        const std::string chart = kOneGem, ogg = kVorbisHead + std::string(5000, 'x'), png = "\x89PNG" + std::string(300, 'y');
+        const auto write = [](const fs::path &file, const std::string &bytes)
+        { std::ofstream(file, std::ios::binary) << bytes; };
+        write(root / "here" / "Song.ini", ini);
+        write(root / "here" / "notes.chart", chart);
+        write(root / "here" / "Guitar.OGG", ogg);
+        write(root / "here" / "album.png", png);
+        write(root / "here" / "video.mp4", std::string(9000, 'z'));
+        const Song here = read(root / "here", "notes.chart");
+        CHECK(here.why.empty() && here.stems.size() == 1u && here.art == "album.png");
+
+        const auto names = [](const fs::path &dir)
+        {
+            std::set<std::string> out;
+            if (fs::exists(dir))
+                for (const fs::directory_entry &e : fs::directory_iterator(dir))
+                    out.insert(e.path().filename().string());
+            return out;
+        };
+        std::string why;
+        const auto bytes = packed(here, 1u << 20, why);
+        CHECK(bytes && why.empty());
+        const auto one = unpacked(*bytes, here.chartMd5, there, why);
+        CHECK(one && one->why.empty() && one->chartMd5 == here.chartMd5 && one->tags == here.tags && one->parts == here.parts);
+        CHECK(one->dir == there / fs::path(u8"Someone... - A\u00e7\u00e3o_ Sim_N\u00e3o_ (Me)"));
+        CHECK(names(one->dir) == (std::set<std::string>{"song.ini", "notes.chart", "guitar.ogg", "album.png"}));
+        CHECK(songFile(one->dir / "guitar.ogg") == ogg && songFile(one->dir / "album.png") == png);
+        CHECK(songFile(one->dir / "song.ini") == ini && songFile(one->dir / "notes.chart") == chart);
+        // A scan finds it as it was given.
+        const std::vector<Song> found = scan({root / "there"}, {});
+        CHECK(found.size() == 1u && found[0].dir == one->dir && found[0].iniTime == one->iniTime);
+
+        // The same again beside it, which is left alone.
+        write(one->dir / "mine.txt", "mine");
+        const auto two = unpacked(*bytes, here.chartMd5, there, why);
+        CHECK(two && two->dir != one->dir && two->dir.filename().u8string().ends_with(u8" (2)"));
+        CHECK(songFile(one->dir / "mine.txt") == "mine");
+        CHECK(names(there).size() == 2u);
+        fs::remove_all(there);
+
+        // From a package, and one whose name is no name for a folder.
+        pack(root / "Packed.sng", {{"name", "nul.txt "}, {"delay", "5"}},
+             {{"notes.chart", chart}, {"song.ogg", ogg}, {"video.mp4", "z"}});
+        const auto boxed = packed(read(root / "Packed.sng", ""), 1u << 20, why);
+        CHECK(boxed);
+        const auto three = unpacked(*boxed, here.chartMd5, there, why);
+        CHECK(three && three->dir.filename() == "Song " + here.chartMd5.substr(0u, 8u) && three->tags.at("delay") == "5");
+        CHECK(names(three->dir) == (std::set<std::string>{"song.ini", "notes.chart", "song.ogg"}));
+        fs::remove_all(there);
+        // And one longer than a path has room for.
+        pack(root / "Long.sng", {{"name", std::string(300, 'n')}, {"artist", std::string(98, 'a') + " b"}},
+             {{"notes.chart", chart}, {"song.ogg", ogg}});
+        const auto four = unpacked(*packed(read(root / "Long.sng", ""), 1u << 20, why), here.chartMd5, there, why);
+        CHECK(four && four->dir.filename() == std::string(98, 'a') + " b");
+        fs::remove_all(there);
+
+        // Too much, or not there any more: none, but for its art.
+        CHECK(!packed(here, 5000u, why) && !why.empty());
+        fs::remove(root / "here" / "album.png");
+        const auto artless = packed(here, 1u << 20, why);
+        CHECK(artless && unpacked(*artless, here.chartMd5, there, why)->art.empty());
+        fs::remove_all(there);
+        fs::remove(root / "here" / "Guitar.OGG");
+        CHECK(!packed(here, 1u << 20, why) && why.find("Guitar.OGG") != std::string::npos);
+
+        // Cut short anywhere, any byte of it changed, or another's.
+        for (size_t n = 0u; n < bytes->size(); n += n < 600u ? 1u : 97u)
+        {
+            CHECK(!unpacked(std::string_view(*bytes).substr(0u, n), here.chartMd5, there, why));
+            std::string other = *bytes;
+            other[n] = static_cast<char>(other[n] ^ 0x10);
+            CHECK(!unpacked(other, here.chartMd5, there, why));
+        }
+        CHECK(!unpacked(*bytes, md5::hex("another"), there, why));
+        const auto renamed = [&](const std::string &to)
+        {
+            std::string other = *bytes;
+            other.replace(other.find("album.png"), 9u, to);
+            return other;
+        };
+        CHECK(unpacked(renamed("album.jpg"), here.chartMd5, there, why));
+        fs::remove_all(there);
+        for (const char *name : {"../me.png", "..\\me.png", "C:abc.png", "run_a.bat", "notes.mid", "song.ini\0", "ALBUM.PNG"})
+            CHECK(!unpacked(renamed(std::string(name, 9u)), here.chartMd5, there, why));
+        // One that is all there and does not play leaves nothing either.
+        write(root / "here" / "Guitar.OGG", ogg);
+        write(root / "here" / "notes.chart", "[Song]\n{\n}\n");
+        CHECK(!unpacked(*packed(here, 1u << 20, why), md5::hex("[Song]\n{\n}\n"), there, why) &&
+              why.find("does not play") != std::string::npos);
+        CHECK(names(there).empty() && names(root).count("me.png") == 0u && names(root / "there").size() <= 1u);
+        fs::remove_all(root);
+    }
+
+    // One the game puts there itself stays, though a scan that began before
+    // did not see it; and by chart, the copy every sort lists.
+    void catalogAdded()
+    {
+        Song a = song("/c/one/a", "A"), b = song("/c/two/b", "B"), c = song("/c/one/c", "C");
+        a.chartMd5 = b.chartMd5 = "one", c.chartMd5 = "other";
+        Catalog catalog;
+        catalog.put(b);
+        catalog.put(c);
+        catalog.add(a);
+        CHECK(catalog.find(catalog.withChart("one"))->dir == a.dir);
+        CHECK(catalog.withChart("none").empty());
+        catalog.keepOnly({b});
+        CHECK(catalog.refresh()->size() == 2u && catalog.withChart("other").empty());
+        CHECK(catalog.find(catalog.withChart("one"))->dir == a.dir);
+    }
+
     // RFC 1321's own examples, and one past a block's padding.
     void md5Vectors()
     {
@@ -2057,6 +2178,8 @@ int main(int argc, char **argv)
     md5Vectors();
     catalogSort();
     package();
+    shared();
+    catalogAdded();
     spelled();
     catalogSpelling();
     offsetLead();

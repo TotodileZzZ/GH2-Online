@@ -255,6 +255,11 @@ namespace gh2::input
                 devices().push_back(made);
                 d = &devices().back();
             }
+            if (d->detected != s.kind)
+            {
+                d->detected = s.kind;
+                d->kind = kindOf(d->sectionName, "", d->detected);
+            }
             d->now = s.raw;
         }
     }
@@ -306,6 +311,22 @@ namespace gh2
                     if (b >= 0 && static_cast<size_t>(b) < kScriptedButtons)
                         d.raw.buttons[static_cast<size_t>(b)] = true;
             }
+    }
+
+    void setScriptedWhammyAxis(const std::string &name, float down)
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        for (Scripted &d : s_scripted)
+            if (d.name == name && !d.raw.axes.empty())
+                d.raw.axes[0] = std::clamp(down, 0.0f, 1.0f);
+    }
+
+    void setScriptedDevicePad(const std::string &name, bool pad)
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        for (Scripted &d : s_scripted)
+            if (d.name == name)
+                d.kind = pad ? DeviceKind::kGamepad : DeviceKind::kGuitar;
     }
 
     void addVirtualController(const std::string &name, uint16_t vendor, uint16_t product, int type)

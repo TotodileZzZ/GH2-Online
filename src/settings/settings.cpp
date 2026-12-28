@@ -146,6 +146,15 @@ namespace gh2::settings
             {"practice_metronome", Type::kBool, 0, 1, 1, 0},
             {"practice_note_click", Type::kBool, 0, 1, 1, 0},
             {"practice_solo_stems", Type::kBool, 0, 1, 1, 1},
+            // Host and client are what on was, back when a PC was one or the
+            // other from here: either is on, whoever hosts.
+            {"online_mode", Type::kChoice, 0, 3, 1, 0, "off on host client"},
+            {"online_peer_ip", Type::kText, 0, 0, 1, 0},
+            {"online_port", Type::kInt, 1, 65535, 1, 7777},
+            {"online_peer_port", Type::kInt, 0, 65535, 1, 0},
+            {"online_delay_ms", Type::kInt, 0, 2000, 5, 150},
+            {"online_local_input", Type::kChoice, 0, 2, 1, 0, "both keyboard pad"},
+            {"player_name", Type::kText, 0, 0, 1, 0},
         };
 
         const Entry *entryNamed(const std::string &name)
@@ -289,13 +298,14 @@ namespace gh2::settings
             return e.type == Type::kBool ? (v ? "true" : "false") : e.type == Type::kChoice ? choices(e)[v] : std::to_string(v);
         }
 
+        // The host thread saves too (fullscreen), through the same .tmp.
+        std::mutex s_saving;
+
         // The template with each value as it is now, so the file lists what
         // can be set, in its sections, with its notes in their column.
         void save()
         {
-            // The host thread saves too (fullscreen), through the same .tmp.
-            static std::mutex saving;
-            const std::lock_guard lock(saving);
+            const std::lock_guard lock(s_saving);
             const std::string file = path();
             const std::error_code error = ini::writeReplacing(file, [](std::ofstream &out) {
                 std::istringstream lines(kSettingsTemplate);
@@ -442,6 +452,16 @@ namespace gh2::settings
             std::cerr << "[settings] " << kEntries[key].name << " = " << text(kEntries[key], snapped) << std::endl;
         state().value[key] = snapped;
         state().set[key] = true;
+        save();
+    }
+
+    void set(Key key, const std::string &words)
+    {
+        {
+            const std::lock_guard lock(s_saving);
+            state().text[key] = words;
+            state().set[key] = true;
+        }
         save();
     }
 

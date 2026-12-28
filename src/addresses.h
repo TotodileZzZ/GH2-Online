@@ -29,6 +29,9 @@ namespace gh2
         uint32_t worldCrowdDrawShowing;   // WorldCrowd::DrawShowing(DrawType)
         uint32_t gamePanelReset;
         uint32_t gamePanelExit;
+        uint32_t gamePanelIsLoaded;      // GamePanel::IsLoaded, each frame until it is
+        uint32_t gamePanelStartIntro;    // GamePanel::StartIntro, each frame while one is due (+0x84)
+        uint32_t gamePanelSetTimeOffset; // GamePanel::SetTimeOffset, the intro's clock (+0x78) from now
         uint32_t winCampaignSong; // GameConfig::WinCampaignSong
         uint32_t psMeshSync;
         uint32_t psMeshUpdateFacePacket;
@@ -131,6 +134,13 @@ namespace gh2
         uint32_t beatMatcherPoll;           // BeatMatcher::Poll(float)
         uint32_t beatMatcherSetAutoplay;    // BeatMatcher::SetAutoplay(bool)
         uint32_t beatMatcherDtor;           // BeatMatcher::~BeatMatcher
+        uint32_t beatMatcherGetWhammyBar;   // what its controller's whammy bar is at, each poll
+        uint32_t beatMatcherCheckMercurySwitch; // BeatMatcher::CheckMercurySwitch(float ms), each poll
+        uint32_t beatMatcherSendMercurySwitch;  // its tilt, as that finds it changed, to its sink
+        uint32_t playerMatcherPoll;         // PlayerMatcher::Poll(float ms, const SongPos &)
+        uint32_t playerMatcherRestart;      // PlayerMatcher::Restart(Player *), as a song starts or starts over
+        uint32_t playerMatcherSetSyncOffset; // PlayerMatcher::SetSyncOffset(float ms)
+        uint32_t hitAsksStarPhraseState;    // where PlayerMatcher::Hit's GetStarPhraseState returns to
         uint32_t guitarWatcherJumpHook; // GuitarTrackWatcherImpl::JumpHook
         uint32_t guitarWatcherFretButtonDown; // GuitarTrackWatcherImpl::FretButtonDown(int slot)
         uint32_t guitarWatcherNonStrumSwing;  // GuitarTrackWatcherImpl::NonStrumSwing(int slot, bool)
@@ -183,6 +193,13 @@ namespace gh2
         uint32_t starPowerHitAsksStarPhraseStart; // and StarPower::Hit's
         uint32_t playerHit;              // Player::Hit
         uint32_t playerPoll;             // Player::Poll
+        uint32_t playerMiss;             // Player::Miss(float ms, int gem)
+        uint32_t playerPass;             // Player::Pass(float ms, int gem)
+        uint32_t playerReleaseGem;       // Player::ReleaseGem(float ms, int gem)
+        uint32_t playerGetStarPhraseState; // Player::GetStarPhraseState(PhraseState &) const
+        uint32_t bandPlayerPoll;         // BandPlayer::Poll(float ms, const SongPos &), a co-op Player's
+        uint32_t bandPlayerVtable;
+        uint32_t performerWinGame;       // Performer::WinGame(int stars), at the song's end 0
         uint32_t playerIsInBounds;       // Player::IsInBounds(const GameGem &)
         uint32_t gameConfigGetPracticeBounds; // GameConfig::GetPracticeBounds(int &, int &)
         uint32_t enterAsksPracticeBounds;     // where GamePanel::Enter's GetPracticeBounds returns to
@@ -196,6 +213,7 @@ namespace gh2
         uint32_t trackCtor;          // Track::Track
         uint32_t trackSetupFade;     // Track::SetupFade
         uint32_t trackDraw;          // Track::Draw
+        uint32_t trackPoll;          // Track::Poll(float ms), a player's highway at that time
         uint32_t trackSurfaceGetFadeCenter; // TrackSurface::GetFadeCenter
         uint32_t trackPanelReset;         // TrackPanel::Reset
         uint32_t gemManagerJump;          // GemManager::Jump(float ms)
@@ -255,6 +273,8 @@ namespace gh2
         uint32_t uiScreenUnloadPanels;    // UIScreen::UnloadPanels, CheckUnload on each
         uint32_t uiScreenArePanelsLoaded; // UIScreen::ArePanelsLoaded
         uint32_t uiManagerPoll;
+        uint32_t uiManagerDraw;
+        uint32_t uiManagerInComponentSelect; // UIManager::InComponentSelect
         uint32_t debugModal; // DebugModal(bool &, char *)
         uint32_t abort;
         uint32_t delayThread;
@@ -396,6 +416,8 @@ namespace gh2
         uint32_t songProviderText;                    // (int, int row, int element) const
         uint32_t textSlotFill;                        // TextSlot::Fill(const ListProvider &, int, int row, int element)
         uint32_t rndTextSetText;                      // (const char *)
+        uint32_t rndTextSetFont;                      // (RndFont *)
+        uint32_t rndTextSetItalics;                   // (float): how far a letter's top leans right, by its height
         uint32_t rndFontCharAdvance;                  // (char before, char) const: in the size's units
         uint32_t makeStringInt;                       // MakeString(const char *, int)
         uint32_t playerSetMercurySwitch;              // (bool): the guitar tilted, star power deployed if ready
@@ -458,6 +480,9 @@ namespace gh2
         .worldCrowdDrawShowing = 0x26ae00u,
         .gamePanelReset = 0x105fd8u,
         .gamePanelExit = 0x106d50u,
+        .gamePanelIsLoaded = 0x106510u,
+        .gamePanelStartIntro = 0x1071c0u,
+        .gamePanelSetTimeOffset = 0x107ee8u,
         .winCampaignSong = 0x126f10u,
         .psMeshSync = 0x3d4f08u,
         .psMeshUpdateFacePacket = 0x3d47f0u,
@@ -560,6 +585,13 @@ namespace gh2
         .beatMatcherPoll = 0x235340u,
         .beatMatcherSetAutoplay = 0x2359a0u,
         .beatMatcherDtor = 0x234b08u,
+        .beatMatcherGetWhammyBar = 0x2358c0u,
+        .beatMatcherCheckMercurySwitch = 0x235d18u,
+        .beatMatcherSendMercurySwitch = 0x235d90u,
+        .playerMatcherPoll = 0x115758u,
+        .playerMatcherRestart = 0x115b50u,
+        .playerMatcherSetSyncOffset = 0x115b30u,
+        .hitAsksStarPhraseState = 0x115cd8u,
         .guitarWatcherJumpHook = 0x24d4e0u,
         .guitarWatcherFretButtonDown = 0x24d890u,
         .guitarWatcherNonStrumSwing = 0x24d828u,
@@ -612,6 +644,13 @@ namespace gh2
         .starPowerHitAsksStarPhraseStart = 0x11e468u,
         .playerHit = 0x1111d0u,
         .playerPoll = 0x1110d8u,
+        .playerMiss = 0x111320u,
+        .playerPass = 0x111358u,
+        .playerReleaseGem = 0x111810u,
+        .playerGetStarPhraseState = 0x112990u,
+        .bandPlayerPoll = 0x120808u,
+        .bandPlayerVtable = 0x3e4588u,
+        .performerWinGame = 0x10fd58u,
         .playerIsInBounds = 0x111448u,
         .gameConfigGetPracticeBounds = 0x127008u,
         .enterAsksPracticeBounds = 0x106938u,
@@ -625,6 +664,7 @@ namespace gh2
         .trackCtor = 0x14fa70u,
         .trackSetupFade = 0x150908u,
         .trackDraw = 0x151188u,
+        .trackPoll = 0x151548u,
         .trackSurfaceGetFadeCenter = 0x154fb0u,
         .trackPanelReset = 0x153c38u,
         .gemManagerJump = 0x156da0u,
@@ -680,6 +720,8 @@ namespace gh2
         .uiScreenUnloadPanels = 0x213508u,
         .uiScreenArePanelsLoaded = 0x213590u,
         .uiManagerPoll = 0x214510u,
+        .uiManagerDraw = 0x214c10u,
+        .uiManagerInComponentSelect = 0x215198u,
         .debugModal = 0x105a88u,
         .abort = 0x307b80u,
         .delayThread = 0x2f7dd8u,
@@ -821,6 +863,8 @@ namespace gh2
         .songProviderText = 0x1177d8u,
         .textSlotFill = 0x377db8u,
         .rndTextSetText = 0x1dbb70u,
+        .rndTextSetFont = 0x1db350u,
+        .rndTextSetItalics = 0x1da970u,
         .rndFontCharAdvance = 0x1f9ef0u,
         .makeStringInt = 0x3147a8u,
         .playerSetMercurySwitch = 0x111940u,

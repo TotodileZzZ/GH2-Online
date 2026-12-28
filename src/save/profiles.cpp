@@ -4,6 +4,8 @@
 #include "save/gh2_stream.h"
 #include "save/save.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <map>
 
@@ -14,8 +16,8 @@ namespace gh2::save
         constexpr const char *kSection = "profiles";
         constexpr const char *kGuest = "guest";
 
-        // Each signed-in device's profile, as profileText has it, or kGuest:
-        // this run's alone.
+        // Each signed-in device's profile, as profileText has it, or kGuest,
+        // with their name after it for one who gave one: this run's alone.
         std::map<std::string, std::string> s_signedIn;
 
         std::string signedInAs(const std::string &device)
@@ -172,6 +174,40 @@ namespace gh2::save
         if (profile)
             remap(text, kGuest);
         s_signedIn[device] = text;
+    }
+
+    void keepSeatGuest(int seat, const std::string &name)
+    {
+        followHandovers();
+        if (const std::string device = seatDevice(seat); !device.empty())
+            s_signedIn[device] = name.empty() ? kGuest : std::string(kGuest) + ' ' + name;
+    }
+
+    std::string seatGuest(int seat)
+    {
+        followHandovers();
+        const std::string kept = signedInAs(seatDevice(seat)), named = std::string(kGuest) + ' ';
+        return kept.starts_with(named) ? kept.substr(named.size()) : std::string();
+    }
+
+    void signInAs(int seat, const std::string &name)
+    {
+        const auto same = [&](const std::string &other)
+        {
+            return std::equal(name.begin(), name.end(), other.begin(), other.end(),
+                              [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
+        };
+        const Profiles now = profiles();
+        std::optional<int> profile;
+        for (int p = 0; p < kProfiles && !profile; ++p)
+            if (now.here(p) && same(now.names[static_cast<size_t>(p)]))
+                profile = p;
+        if (!profile && (profile = now.free()))
+            nameProfile(*profile, name);
+        if (profile)
+            keepSeatProfile(seat, profile);
+        else
+            keepSeatGuest(seat, name);
     }
 
     bool seatSignedIn(int seat)

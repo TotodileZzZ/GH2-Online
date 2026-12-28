@@ -153,6 +153,10 @@ namespace gh2::guest
         using Object::Object;
 
         float now() const { return get<float>(0xa4u); } // the song's ms this frame
+        uint32_t songPos() const { return address + 0xb0u; } // a SongPos, now's
+        bool tilted() const { return get<uint32_t>(0xccu) != 0u; } // the guitar up, for star power
+        void setTilted(bool up) const { set<uint32_t>(0xccu, up ? 1u : 0u); }
+        float sync() const { return get<float>(0xd4u); } // each watcher's
         float lastSwing() const { return get<float>(0xc4u); } // when it last took a strum
         void setLastSwing(float ms) const { set<float>(0xc4u, ms); }
 
@@ -166,5 +170,16 @@ namespace gh2::guest
             const uint32_t impl = track ? load<uint32_t>(rdram, track) : 0u;
             return impl ? Object(rdram, impl).virtualAt(0x78u, 0x38u).self : 0u;
         }
+    };
+
+    // PlayerMatcher (ctor, retail 0x114d38): a player of the song, their
+    // BeatMatcher and their Player.
+    struct PlayerMatcher : Object
+    {
+        using Object::Object;
+
+        uint32_t player() const { return get<uint32_t>(0x20u); } // Player *
+        int32_t index() const { return get<int32_t>(0x24u); }
+        BeatMatcher beats() const { return pointee<BeatMatcher>(0x30u); }
     };
 }

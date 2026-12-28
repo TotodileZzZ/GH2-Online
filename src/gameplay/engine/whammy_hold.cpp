@@ -53,6 +53,9 @@ namespace gh2
         }
     }
 
+    bool heldWhammy() { return s_heldSend; }
+    void setHeldWhammy(bool held) { s_heldSend = held; }
+
     void installWhammyHold(PS2Runtime &runtime, const Addresses &addresses)
     {
         EntryHook<PitchBendTag>::install(runtime, addresses.checkForPitchBend, onCheckForPitchBend);

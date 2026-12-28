@@ -1,0 +1,88 @@
+; Each online player's nick on their own highway, under its frets, white and
+; leaning over a soft shadow, as Clone Hero has it (track_names.cpp). They
+; are the HUD's, so they go where it does, and show while its meters do.
+
+; By an object only that HUD has (Face-Off's and Pro Face-Off's hud_vs.milo,
+; co-op's hud_coop.milo, whose camera stands further back and leans a
+; little): the middle fret of each player's highway at 4:3 and in widescreen,
+; the height halfway from the frets to the screen's bottom edge, the letters'
+; size, and the turn that sets them level, measured in game.
+{set $track_names_at
+   (
+      (score1.grp ((-168.7 162.3) (-225.3 218.3)) -242 1 0)
+      (message_shared.txt ((-149.3 264.6) (-218.2 333.8)) -247.4 1.23 0.47)
+   )
+}
+; The most a nick takes of its highway, in letters of size 1: a wider one is
+; set smaller.
+{set $track_names_wide 270}
+; What each is made of: the nick, and under it its shadow, right and down of
+; it.
+{set $track_names_parts ((".txt" 0 1 1 1 1) ("_shadow.txt" 1.2 0 0 0 0.8))}
+
+; The help bar's own text copied, in the font of a label out of sight, whose
+; type loads it, all in one Group. That font is one the scene's light falls
+; on, and co-op's HUD has a light of its own, which leaves it black: the
+; Group brings an even white one.
+{func track_names_make
+   {do
+      ($n_font {new BandLabel track_name_font.lbl})
+      ($n_light {new Environ track_names.env})
+      ($n_group {new Group track_names.grp})
+      {$n_font set_type helveticablack}
+      {$n_font set_showing FALSE}
+      {$n_light set ambient_color {pack_color 1 1 1}}
+      {$n_group set environ $n_light}
+      {$n_group set draw_order 50}
+      {$n_group set_showing FALSE}
+      {foreach_int $i 0 2
+         {foreach $part $track_names_parts
+            {do
+               ($n_text {new Text {sprint "track_name" $i {elem $part 0}}})
+               {$n_text copy {helpbar find help_bar.txt} 0}
+               {$n_text set trans_parent $n_group}
+               {ghc_track_names letters $n_text $n_font 0.2}
+               {$n_text set_wrap_width 10000}
+               {$n_text set_align 34} ; kMiddleCenter
+               {$n_text set_color {elem $part 2} {elem $part 3} {elem $part 4} {elem $part 5}}
+               {$n_group insert (objects 0) $n_text} ; drawn ahead of those in it
+            }
+         }
+      }
+      {{hud loaded_dir} sync_objects}
+   }
+}
+
+; track_names.cpp calls it as each song's HUD enters.
+{func track_names_enter
+   {foreach $at $track_names_at
+      {if {&& {hud find {elem $at 0} FALSE}
+            {|| {hud find track_names.grp FALSE} {!= {ghc_track_names of 0} ''} {!= {ghc_track_names of 1} ''}}}
+         {if {! {hud find track_names.grp FALSE}} {ghc_with_this hud track_names_make}}
+         {{hud find track_names.grp} set_local_rot 0 {elem $at 4} 0}
+         {foreach_int $i 0 2 {track_names_put $at $i}}
+      }
+   }
+}
+{func track_names_put ($n_at $n_i)
+   {do
+      ($n_x {elem {elem {elem $n_at 1} {if_else {== {rnd aspect} kWidescreenAspect} 1 0}} $n_i})
+      ($n_nick {ghc_track_names of $n_i})
+      ($n_size {elem $n_at 3})
+      {foreach $part $track_names_parts
+         {do
+            ($n_text {hud find {sprint "track_name" $n_i {elem $part 0}}})
+            ($n_off {* $n_size {elem $part 1}})
+            ($n_fit {* $n_size {min 1 {/ $track_names_wide {max 1 {text_fit width $n_nick $n_text 1}}}}})
+            {$n_text set_text $n_nick}
+            {$n_text set_local_scale $n_fit $n_fit $n_fit}
+            {$n_text set_local_pos {+ $n_x $n_off} 0 {'-' {elem $n_at 2} $n_off}}
+         }
+      }
+   }
+}
+
+; And as the HUD shows or hides its meters.
+{func track_names_show ($n_on)
+   {if {hud find track_names.grp FALSE} {{hud find track_names.grp} set_showing $n_on}}
+}

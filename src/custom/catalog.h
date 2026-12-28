@@ -15,6 +15,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,9 @@ namespace gh2::custom
         // A song found, or found changed; one that does not play is taken
         // out.
         void put(const Song &song);
+        // One put on the disk by the game itself, which a scan that began
+        // before may not have seen: keepOnly leaves it.
+        void add(const Song &song);
         // Every song not among these taken out: a scan's whole list.
         void keepOnly(const std::vector<Song> &songs);
         // Each copy of a chart listed too, not only the first by folder.
@@ -81,12 +85,16 @@ namespace gh2::custom
         // The list made again if songs have changed since it was.
         Snapshot refresh();
         std::shared_ptr<const Song> find(const std::string &id) const;
+        // The one with that chart (Song::chartMd5), of copies the one every
+        // sort lists; "" for none.
+        std::string withChart(const std::string &md5) const;
 
     private:
         mutable std::mutex m_mutex;
         // By folder as text: fs::path compares a part at a time.
         std::map<std::filesystem::path::string_type, Listed> m_byDir;
         std::map<std::string, std::filesystem::path::string_type> m_dirOf; // by id
+        std::set<std::filesystem::path::string_type> m_added;              // add()'s
         std::vector<std::filesystem::path> m_roots;
         Snapshot m_now;
         // Each change to the songs counted, and to their order (the sort,

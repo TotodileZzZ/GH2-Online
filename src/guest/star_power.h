@@ -23,6 +23,14 @@ namespace gh2::guest
         float lastPolled() const { return get<float>(0x30u); } // the SongPos Poll last had, its tick first
         uint32_t track() const { return get<uint32_t>(0x48u); }
         bool whammying() const { return get<uint32_t>(0x4cu) != 0u; } // SetWhammyBar's, on a star sustain
+        // The bar, 0 to 1, in its StarPowerPool, which co-op's two share, and
+        // as SetTargetValue (0x11db90) sets it.
+        float value() const { return load<float>(rdram, get<uint32_t>(0x70u)); }
+        void setValue(float value) const
+        {
+            store<float>(rdram, get<uint32_t>(0x70u), value);
+            store<float>(rdram, get<uint32_t>(0x70u) + 4u, value);
+        }
         float whammyRate() const { return load<float>(rdram, get<uint32_t>(0x6cu) + 0xcu); } // bar per beat
         int32_t state() const { return get<int32_t>(0x58u); }
         void setState(State state) const { set<int32_t>(0x58u, state); }

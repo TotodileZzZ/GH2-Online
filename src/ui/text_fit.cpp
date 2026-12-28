@@ -180,17 +180,12 @@ namespace gh2::text_fit
                           << std::endl;
                 return {};
             }
-            // A BandLabel's type's font is the label's own RndText
-            // (UILabel::DrawShowing, 0x217ec8), the label being its
-            // Hmx::Object less where a BandLabel keeps that
-            // (BandLabel::BandLabel, 0x28dc10); a Text's own Hmx::Object is
-            // the last 0x30 of its 0x1b0 (RndText::NewObject, 0x365fc0).
-            constexpr uint32_t kLabelObject = 0x1a0u, kLabelText = 0x140u, kTextObject = 0x180u;
             const bool ownText = op != "wrap" && op != "label_width";
             const uint32_t object = call.object(3);
             const uint32_t text = object == 0u ? 0u
-                                  : ownText    ? object - kTextObject
-                                               : load<uint32_t>(call.rdram, object - kLabelObject + kLabelText);
+                                  : ownText    ? object - ::milo::text::kObjectBase
+                                               : load<uint32_t>(call.rdram, object - ::milo::band_label::kObjectBase +
+                                                                                ::milo::band_label::kText);
             // A Text's width as get_string_width has it is its own size
             // (RndText::SetSize, 0x1da940) times the font's.
             constexpr uint32_t kTextSize = 0x150u;

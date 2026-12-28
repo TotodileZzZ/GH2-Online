@@ -16,6 +16,14 @@ namespace gh2
         // press strumming (pad.cpp), its frets L2 L1 R1 R2 X, whatever plays
         // for the seat. A seat's mode is its controller's, set as it sits.
         bool joypad = false;
+        // The seat's mode, in a song or out; and the pressed buttons as a
+        // menu takes them, a guitar's whatever the mode, a song `playing`
+        // reading Start alone. What the other PC is told (net/online.h).
+        bool padMode = false;
+        bool playing = false;
+        uint16_t menu = 0;
+        // To hold these there instead.
+        void holdMenu(uint16_t buttons);
         // --timing: the last poll that saw a button go down, counted, with
         // the OS's time for the press (0 if it gave none) and the poll's.
         uint32_t pressCount = 0;
@@ -48,7 +56,9 @@ namespace gh2
     void takeControllers();
     // A scripted run never takes them, at launch or on focus: a window that
     // opens over the player's (as a new one does on KDE) leaves their
-    // controllers alone. Before openInput.
+    // controllers alone. Before openInput. Nor does one that plays the
+    // keyboard alone (settings' online_local_input), which leaves them to the
+    // other player's window beside it.
     void leaveControllers();
 
     // Up to four players; GH2 has two ports' worth of screens, so two join.
@@ -98,6 +108,21 @@ namespace gh2
     // Callable from any thread; the next poll sets it.
     void bindScriptedMenu(bool keyboard, const std::string &action, const std::string &sources);
     void setScriptedDevice(const std::string &name, uint16_t pressed, const std::vector<int> &buttons = {});
+    // A scripted device's whammy, 0 to 1, on its whammy axis. Kept until the
+    // next set; setScriptedDevice clears it (it resets the device), so set
+    // the whammy after the buttons. Callable from any thread.
+    void setScriptedWhammyAxis(const std::string &name, float down);
+    // A scripted device's kind, a gamepad or a guitar, whatever its name
+    // says. Callable from any thread.
+    void setScriptedDevicePad(const std::string &name, bool pad);
+    // The network player (online.cpp): that scripted device is pinned to
+    // `seat`, P1's or P2's, and the local player has the other seat, and the
+    // keyboard with them. "" clears it when online stops. Callable from any
+    // thread; the seats change at the next poll.
+    void pinOnlineSeat(const std::string &scriptedName, int seat);
+    // The seat the local player has in the online lobby, the one the network
+    // player is not pinned to, or -1 out of it. Callable from any thread.
+    int onlineLocalSeat();
     // A scenario's controller plugged into SDL as a real one shows up: a
     // virtual joystick with that USB vendor and product and SDL joystick
     // type (SDL_JoystickType). A gamepad has SDL's gamepad buttons and axes

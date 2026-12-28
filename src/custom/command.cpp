@@ -7,6 +7,7 @@
 #include "custom/song_files.h"
 #include "custom/songs.h"
 #include "custom/text.h"
+#include "host/input.h"
 #include "save/profiles.h"
 #include "save/results.h"
 #include "save/save.h"
@@ -154,11 +155,13 @@ namespace gh2::custom
                 return {song && has(*song, call.symbol(3)) ? 1u : 0u, script::kInt};
             if (op == "length")
                 return call.word(lengthText(song ? song->length : 0.0));
-            if (op == "best")
-                return call.word(bestLine(bestOf(id, save::seatProfile(0), save::seatController(0))));
-            if (op == "best_failed")
+            if (op == "best" || op == "best_failed")
             {
-                const auto best = bestOf(id, save::seatProfile(0), save::seatController(0));
+                // P1's, or this PC's player's in the online lobby.
+                const int seat = std::max(0, onlineLocalSeat());
+                const auto best = bestOf(id, save::seatProfile(seat), save::seatController(seat));
+                if (op == "best")
+                    return call.word(bestLine(best));
                 return {best && best->failed ? 1u : 0u, script::kInt};
             }
             // The part it plays: quickplay's instrument's, or with a TRUE

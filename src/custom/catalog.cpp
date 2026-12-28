@@ -222,6 +222,15 @@ namespace gh2::custom
         ++m_version;
     }
 
+    void Catalog::add(const Song &song)
+    {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_added.insert(song.dir.native());
+        }
+        put(song);
+    }
+
     void Catalog::keepOnly(const std::vector<Song> &songs)
     {
         std::unordered_set<fs::path::string_type> found;
@@ -230,7 +239,7 @@ namespace gh2::custom
                 found.insert(song.dir.native());
         const std::lock_guard lock(m_mutex);
         for (auto it = m_byDir.begin(); it != m_byDir.end();)
-            if (!found.count(it->first))
+            if (!found.count(it->first) && !m_added.count(it->first))
             {
                 m_dirOf.erase(it->second.id);
                 it = m_byDir.erase(it);
@@ -367,5 +376,16 @@ namespace gh2::custom
         const std::lock_guard lock(m_mutex);
         const auto dir = m_dirOf.find(id);
         return dir != m_dirOf.end() ? m_byDir.at(dir->second).song : nullptr;
+    }
+
+    std::string Catalog::withChart(const std::string &md5) const
+    {
+        // By folder, so the first of its copies is the one listed
+        // (listedBefore).
+        const std::lock_guard lock(m_mutex);
+        for (const auto &[dir, listed] : m_byDir)
+            if (listed.song->chartMd5 == md5)
+                return listed.id;
+        return {};
     }
 }

@@ -28,7 +28,10 @@
 #include "host/scripted_devices.h"
 #include "host/sdl_devices.h"
 #include "host/seats.h"
+#include "net/online.h"
 #include "runtime/host_clock.h"
+#include "settings/settings.h"
+#include "ui/nick.h"
 
 #include <SDL3/SDL.h>
 
@@ -40,6 +43,7 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,6 +56,18 @@ namespace gh2
 
         bool s_open = false;
         Seats s_seats; // the host thread's own
+        // A one-PC online test: which device plays in this window, so the
+        // keyboard can be one player and a gamepad the other, each in its own
+        // window (settings' online_local_input). The network player is pinned
+        // regardless. kPad drops the keyboard here; kKeyboard drops real SDL
+        // controllers here.
+        enum class LocalInput
+        {
+            kBoth,
+            kKeyboard,
+            kPad,
+        };
+        LocalInput s_localInput = LocalInput::kBoth;
         std::atomic<bool> s_locked{false};     // a venue drawn
         std::atomic<bool> s_practicing{false}; // or practice's song up
         std::atomic<int> s_practiceSteps{0};   // arrow presses not yet taken
@@ -66,6 +82,10 @@ namespace gh2
         std::atomic<bool> s_menuJoins{false};
         std::atomic<bool> s_seatsHeld{false};
         std::atomic<int> s_dropSeat{-1};
+        // The seat the network player is pinned to, -1 offline, and the pin
+        // itself for the next poll (pinOnlineSeat), under s_mutex.
+        std::atomic<int> s_onlinePinSeat{-1};
+        std::optional<std::pair<DeviceId, int>> s_pinNext;
         std::atomic<SongScreen> s_songScreen{SongScreen::kOther};
         // The seats as the last poll left them, for any thread.
         std::atomic<bool> s_away[kSeats] = {};   // a seated device not plugged in
@@ -111,6 +131,10 @@ namespace gh2
         // screen would back out of the menu under it.
         Mode s_modeWas = Mode::kMenu;
         std::array<bool, SDL_SCANCODE_COUNT> s_keyWait{};
+        // Nor do those held as what they are changes in a menu: on the splash,
+        // where Enter is Start, and as a nick is typed in, which has them all
+        // (ui/nick.h).
+        bool s_splashWas = false, s_typingWas = false;
         // The keyboard: anything of its held last poll, and whether it plays
         // nothing until it lets go, the press that stood it in for a seat or
         // what it held as the mode changed; and whether it, not P1's seat,
@@ -180,6 +204,12 @@ namespace gh2
         }
     }
 
+    void HostPad::holdMenu(uint16_t buttons)
+    {
+        menu = playing ? static_cast<uint16_t>(buttons & pad::kStart) : buttons;
+        pressed = playing ? static_cast<uint16_t>((pressed & ~pad::kStart) | menu) : menuButtons(menu, joypad);
+    }
+
     void openInput()
     {
         // The controller keeps playing while the window is behind the
@@ -191,10 +221,15 @@ namespace gh2
             return;
         }
         loadLayouts();
+        s_localInput = static_cast<LocalInput>(settings::get(settings::kOnlineLocalInput));
         s_seats.restore(layoutFile().seats, gameMs() + 3000u);
         s_open = true;
         openDevices();
+        // One that plays the keyboard alone has no use for them.
+        if (s_localInput == LocalInput::kKeyboard)
+            leaveControllers();
         claimControllers();
+        online::init();
     }
 
     void pollInput(bool devicesChanged)
@@ -210,7 +245,9 @@ namespace gh2
         if (!s_open && virtualChanged)
             openDevices(true);
         std::vector<Read> reads;
-        const bool owner = s_open && ownsControllers();
+        // Whether it reads its player's: the keyboard, which is the focused
+        // window's in any case, and the controllers.
+        const bool owner = s_open && (s_localInput == LocalInput::kKeyboard || ownsControllers());
         if (!s_open && keysScripted)
         {
             keys = scriptedKeys.data();
@@ -231,9 +268,23 @@ namespace gh2
             }
             if (owner)
             {
-                reads.push_back(keyboardRead(keys));
+                if (s_localInput != LocalInput::kPad)
+                    reads.push_back(keyboardRead(keys));
                 readSdlDevices();
             }
+        }
+        // The remote player's presses onto their network device, and the
+        // local one's out to the peer, before the scripted devices are synced.
+        online::poll();
+        // The seat of the player at this PC, which the keyboard drives: P1's,
+        // but for the one the network player leaves them.
+        int mine = 0;
+        {
+            std::lock_guard<std::mutex> lock(s_mutex);
+            if (s_pinNext)
+                s_seats.pinSeat(s_pinNext->first, s_pinNext->second);
+            s_pinNext.reset();
+            mine = std::max(0, onlineLocalSeat());
         }
         syncScriptedDevices();
         // A window without the controllers reads none of SDL's, but a
@@ -241,7 +292,8 @@ namespace gh2
         // controls, anything else its layout's (menu_layer.h).
         std::map<DeviceId, uint16_t> menuOf;
         for (Device &d : devices())
-            if (d.id.backend != DeviceId::kSdl || owner || d.isVirtual)
+            if ((d.id.backend != DeviceId::kSdl || owner || d.isVirtual) &&
+                !(s_localInput == LocalInput::kKeyboard && d.id.backend == DeviceId::kSdl && !d.isVirtual))
             {
                 nameControls(d);
                 Read r{d.id, d.name, d.kind, d.label};
@@ -283,8 +335,8 @@ namespace gh2
         // GH2 reads a seat in pad mode as a DualShock only in a song: its
         // menus answer the guitar whatever holds it.
         s_seats.setModes(reads, songUp());
-        // The keyboard alone in P1's seat plays by its own mode line, kept
-        // through a song as a seat's is.
+        // The keyboard alone in its player's seat plays by its own mode line,
+        // kept through a song as a seat's is.
         if (!songUp() && keyboardPlaysPad() != s_keyboardPad)
         {
             s_keyboardPad = !s_keyboardPad;
@@ -298,32 +350,41 @@ namespace gh2
         HostPad pads[kSeats];
         for (int seat = 0; seat < kSeats; ++seat)
         {
-            const bool keyboardAlone = seat == 0 && s_seats[0].none() && s_keyboardPad;
-            const bool joypad = (s_seats.pad(seat) || keyboardAlone) && songUp();
+            const bool keyboardAlone = seat == mine && s_seats[seat].none() && s_keyboardPad;
+            const bool padMode = s_seats.pad(seat) || keyboardAlone;
+            const bool joypad = padMode && songUp();
             if (seated[seat] && !s_seats.holding(*seated[seat]))
             {
                 pads[seat] = padOf(seated[seat]->held, joypad);
                 if (mode != Mode::kPlaying)
                 {
                     uint16_t menu = menuOf[seated[seat]->id];
-                    if (stepped)
+                    // The network player's come stepped already.
+                    if (stepped && !s_seats.pinned(seat))
                         menu = navRepeat(menu, gameMs(), s_navSeat[seat]);
                     if (s_modeWas == Mode::kPlaying)
                         s_menuWait[seat] = menu;
                     s_menuWait[seat] &= menu;
-                    pads[seat].pressed = menuButtons(static_cast<uint16_t>(menu & ~s_menuWait[seat]), joypad);
+                    pads[seat].menu = static_cast<uint16_t>(menu & ~s_menuWait[seat]);
+                    pads[seat].pressed = menuButtons(pads[seat].menu, joypad);
+                }
+                else
+                {
+                    pads[seat].menu = pads[seat].pressed & pad::kStart;
                 }
             }
             pads[seat].joypad = joypad;
+            pads[seat].padMode = padMode;
+            pads[seat].playing = mode == Mode::kPlaying;
         }
 
-        // P1's seat pressed something in a menu itself: its prompts again.
-        if (pads[0].pressed != 0u)
+        // Their seat pressed something in a menu itself: its prompts again.
+        if (pads[mine].pressed != 0u)
             s_menuFromKeys = false;
-        // The keyboard drives P1, or mid-song the first seat whose controller
-        // is gone, whose pause it is. A press there stands it in for that
-        // controller until it is back, and plays nothing itself.
-        int to = 0;
+        // The keyboard drives that seat, or mid-song the first seat whose
+        // controller is gone, whose pause it is. A press there stands it in
+        // for that controller until it is back, and plays nothing itself.
+        int to = mine;
         if (inSong(mode))
             for (int seat = 0; seat < kPlayers; ++seat)
                 if (s_seats.away(seat))
@@ -344,12 +405,17 @@ namespace gh2
         // and never its layout (menu_layer.h). In a song its layout plays and
         // only Esc (as Start) is one of these.
         const std::vector<MenuKey> menuKeys = keyboardMenuKeys();
+        const bool splash = s_songScreen.load(std::memory_order_relaxed) == SongScreen::kSplash;
+        const bool typing = nick::typing();
+        const bool turned = mode != s_modeWas || splash != s_splashWas || typing != s_typingWas;
         for (const Read &r : reads)
             if (r.keyboard())
             {
                 bool any = std::any_of(r.held.begin(), r.held.end(), [](float h) { return h > kHeld; });
                 for (const MenuKey &k : menuKeys)
                     any = any || keys[k.key];
+                for (int key = 0; typing && key < SDL_SCANCODE_COUNT; ++key)
+                    any = any || keys[key];
                 if (any && !s_keyboardWas && inSong(mode) && s_seats.away(to) &&
                     !s_standIn[to].load(std::memory_order_relaxed))
                 {
@@ -357,8 +423,9 @@ namespace gh2
                     s_keyboardQuiet = true;
                     std::cerr << "[input] P" << to + 1 << ": keyboard, standing in" << std::endl;
                 }
-                // A fresh press on P1's menus: the help bar names its keys.
-                if (any && !s_keyboardWas && to == 0)
+                // A fresh press on its player's menus: the help bar names its
+                // keys.
+                if (any && !s_keyboardWas && to == mine)
                     s_menuFromKeys = true;
                 s_keyboardWas = any;
                 // Nor does what it holds as the mode changes: the Enter that
@@ -376,6 +443,7 @@ namespace gh2
                 {
                     const HostPad own = padOf(r.held, port.joypad);
                     port.pressed |= own.pressed;
+                    port.menu |= own.pressed & pad::kStart;
                     port.ly = std::min(port.ly, own.ly);
                 }
                 // Its menu keys. In a song playing only its Esc, as Start,
@@ -385,29 +453,39 @@ namespace gh2
                 for (const MenuKey &k : menuKeys)
                 {
                     const bool esc = k.key == SDL_SCANCODE_ESCAPE;
-                    if (mode != s_modeWas && keys[k.key])
+                    if (turned && keys[k.key])
                         s_keyWait[k.key] = true;
-                    if (mode == Mode::kPlaying && !esc)
+                    if ((mode == Mode::kPlaying && !esc) || typing)
                         continue;
                     if (!keys[k.key])
                         s_keyWait[k.key] = false;
                     else if (!s_keyWait[k.key])
                     {
                         // And on the splash, green's key (Enter) is Start.
-                        const bool splashGreen = s_songScreen.load(std::memory_order_relaxed) == SongScreen::kSplash &&
-                                                 k.bit == kActions[kGreen].button;
+                        const bool splashGreen = splash && k.bit == kActions[kGreen].button;
                         const uint16_t bit = (esc && (mode == Mode::kPlaying || mode == Mode::kPaused)) || splashGreen
                                                  ? static_cast<uint16_t>(pad::kStart)
-                                                 : menuButtons(k.bit, port.joypad);
-                        (k.bit == pad::kUp || k.bit == pad::kDown ? nav : port.pressed) |= bit;
+                                                 : k.bit;
+                        if (k.bit == pad::kUp || k.bit == pad::kDown)
+                        {
+                            nav |= bit;
+                            continue;
+                        }
+                        port.menu |= bit;
+                        port.pressed |= menuButtons(bit, port.joypad);
                     }
                 }
-                port.pressed |= stepped ? navRepeat(nav, gameMs(), s_navKeys) : nav;
+                if (stepped)
+                    nav = navRepeat(nav, gameMs(), s_navKeys);
+                port.menu |= nav;
+                port.pressed |= nav;
             }
         s_modeWas = mode;
+        s_splashWas = splash;
+        s_typingWas = typing;
         if (mode == Mode::kControllers)
             for (HostPad &pad : pads)
-                pad = HostPad{.joypad = pad.joypad};
+                pad = HostPad{.joypad = pad.joypad, .padMode = pad.padMode};
 
         // A window without the controllers, a scripted one's among them,
         // leaves last run's seats alone.
@@ -417,7 +495,7 @@ namespace gh2
         for (int seat = 0; seat < kSeats; ++seat)
         {
             s_away[seat].store(s_seats.away(seat), std::memory_order_relaxed);
-            s_filled[seat].store(!s_seats[seat].none(), std::memory_order_relaxed);
+            s_filled[seat].store(!s_seats[seat].none() || seat == mine, std::memory_order_relaxed);
         }
         s_trades.store(s_seats.trades(), std::memory_order_relaxed);
         s_startSeats.store(s_seats.startSeats(), std::memory_order_relaxed);
@@ -428,40 +506,47 @@ namespace gh2
         if (s_open)
             SDL_GetRelativeMouseState(&mouseX, &mouseY);
         MenuControls menu;
-        // The keyboard, last to drive P1, never takes the seat: its keys
-        // shown while it is what was used.
-        const Device *p1 = seated[0] && !s_menuFromKeys ? deviceById(seated[0]->id) : nullptr;
-        if (p1)
-            menu.kind = p1->kind;
+        // The keyboard, last to drive its player, never takes the seat: its
+        // keys shown while it is what was used.
+        const Device *held = seated[mine] && !s_menuFromKeys ? deviceById(seated[mine]->id) : nullptr;
+        if (held)
+            menu.kind = held->kind;
         // The help bar names what a menu reads: the fixed controls of a
         // gamepad or the keyboard, else the guitar's layout.
-        if (!p1)
+        if (!held)
             menu.shown = keyboardMenuShown();
-        else if (p1->kind == DeviceKind::kGamepad && hasMenuLayer(p1->now))
-            menu.shown = gamepadMenuShown(p1->gamepad);
+        else if (held->kind == DeviceKind::kGamepad && hasMenuLayer(held->now))
+            menu.shown = gamepadMenuShown(held->gamepad);
         else
             for (int a = 0; a < kActionCount; ++a)
-                if (!p1->profile[static_cast<size_t>(a)].empty())
-                    menu.shown[static_cast<size_t>(a)] = shown(p1->gamepad, p1->profile[static_cast<size_t>(a)].front());
+                if (!held->profile[static_cast<size_t>(a)].empty())
+                    menu.shown[static_cast<size_t>(a)] =
+                        shown(held->gamepad, held->profile[static_cast<size_t>(a)].front());
         std::lock_guard<std::mutex> lock(s_mutex);
         s_menu = menu;
         const std::array<std::string, kSeats> devicesWas = std::to_array(s_seatDevices);
         for (int seat = 0; seat < kSeats; ++seat)
         {
             const bool keyboard = !seated[seat] && (s_standIn[seat].load(std::memory_order_relaxed) ||
-                                                    (seat == 0 && s_seats[0].none()));
+                                                    (seat == mine && s_seats[seat].none()));
             s_seatNames[seat] = seated[seat] ? seated[seat]->name : keyboard ? "keyboard" : "";
             s_seatLabels[seat] = seated[seat] ? seated[seat]->label : keyboard ? "keyboard" : "";
             s_seatDevices[seat] = !s_seats[seat].none() ? s_seats[seat].text()
-                                  : seat == 0         ? DeviceId::keyboard().text()
-                                                      : "";
+                                  : seat == mine        ? DeviceId::keyboard().text()
+                                                        : "";
             s_seatPads[seat] = s_seats.pad(seat);
-            // Another device in a seat straight from one, not from another
-            // seat: the seat's player on another controller, who stays who
-            // they are (takeHandovers). A seat traded is its players moving.
+        }
+        // Another device in a seat straight from one, neither of them in
+        // another seat before or after: the seat's player on another
+        // controller, who stays who they are (takeHandovers). A seat traded
+        // is its players moving.
+        for (int seat = 0; seat < kSeats; ++seat)
+        {
             const std::string &was = devicesWas[static_cast<size_t>(seat)], &now = s_seatDevices[seat];
             if (!was.empty() && !now.empty() && was != now &&
-                std::find(devicesWas.begin(), devicesWas.end(), now) == devicesWas.end() && s_handovers.size() < 64)
+                std::find(devicesWas.begin(), devicesWas.end(), now) == devicesWas.end() &&
+                std::find(std::begin(s_seatDevices), std::end(s_seatDevices), was) == std::end(s_seatDevices) &&
+                s_handovers.size() < 64)
                 s_handovers.push_back({was, now});
         }
         HostPad &pad = pads[0];
@@ -507,6 +592,7 @@ namespace gh2
 
     void closeInput()
     {
+        online::shutdown();
         if (!s_open)
             return;
         closeDevices();
@@ -617,6 +703,19 @@ namespace gh2
     void dropSeat(int seat)
     {
         s_dropSeat.store(seat, std::memory_order_relaxed);
+    }
+
+    void pinOnlineSeat(const std::string &scriptedName, int seat)
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        s_onlinePinSeat.store(scriptedName.empty() ? -1 : seat, std::memory_order_relaxed);
+        s_pinNext = {scriptedName.empty() ? DeviceId{} : DeviceId{DeviceId::kScripted, scriptedName, ""}, seat};
+    }
+
+    int onlineLocalSeat()
+    {
+        const int pin = s_onlinePinSeat.load(std::memory_order_relaxed);
+        return pin < 0 ? -1 : 1 - pin;
     }
 
     uint32_t startSeats()

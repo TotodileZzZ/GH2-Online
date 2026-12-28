@@ -1,0 +1,66 @@
+; Each online player's nick on their own highway, under its frets
+; (ui/dta/track_names.dta): none in a song of this PC's own two players.
+; Made here by hand, as an online song's HUD makes them on entering, they are
+; their Group's to draw, which hides and shows with the meters, in Face-Off's
+; HUD and in co-op's.
+#include common/first_boot.dta
+(device guitar)
+(device guitar2)
+(press start guitar)
+(wait 0.8)
+{ghc_profile pick 0 -1}
+{ui goto_screen multi_screen}
+(wait_screen multi_screen)
+(press start guitar2)
+(wait 0.8)
+{ghc_profile pick 1 -1}
+{ui goto_screen main_screen}
+(wait_screen main_screen)
+{func names_by_hand
+   {ghc_with_this hud track_names_make}
+   {track_names_enter}
+   {foreach_int $i 0 2
+      {foreach $end (".txt" "_shadow.txt") {{hud find {sprint "track_name" $i $end}} set_text {sprint "PLAYER " {+ $i 1}}}}
+   }
+}
+
+{gamecfg set mode multi_vs}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(expect {{hud loaded_dir} exists track_names.grp} 0)
+(wait 1)
+{names_by_hand}
+(expect {{hud find track_names.grp} size (objects)} 4)
+(expect {== {{hud find track_names.grp} get (objects 3)} {hud find track_name0.txt}} 1)
+(expect {{hud find track_names.grp} showing} 0)
+(wait_until {{hud find track_names.grp} showing} 60)
+(wait_until {> {taskmgr seconds} 1} 60)
+(expect {{hud find track_names.grp} showing} 1)
+(shot faceoff)
+{game set_paused TRUE}
+(wait 0.5)
+{game set_paused FALSE}
+{meta_loading_nosave_goto main_screen}
+(wait_screen main_screen 60)
+
+{gamecfg set mode multi_coop}
+{game set_num_players 2}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set autoplay TRUE}
+{{game get_player_config 1} set autoplay TRUE}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 120)
+(expect {{hud loaded_dir} exists track_names.grp} 0)
+(wait 1)
+{names_by_hand}
+(expect {{hud find track_names.grp} showing} 0)
+(wait_until {{hud find track_names.grp} showing} 60)
+(wait_until {> {taskmgr seconds} 1} 60)
+(shot coop)
+(quit)

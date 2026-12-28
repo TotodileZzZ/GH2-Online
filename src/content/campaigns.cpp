@@ -10,6 +10,7 @@
 #include "guest.h"
 #include "hook.h"
 #include "movie/movie.h"
+#include "net/online.h"
 #include "save/save.h"
 #include "script.h"
 #include "settings/settings.h"
@@ -1134,13 +1135,15 @@ namespace gh2::campaigns
         // on, outside a career. Not in one, whose unlocks are earned there:
         // all access has every song passed and every item open
         // (Campaign::AllSongsPassed 0x12d890, IsItemUnlocked 0x12d490). The
-        // cheat's own is left as it is.
+        // cheat's own is left as it is. In the online lobby too, whatever
+        // the setting: its two PCs show one menu (ui/online_menus.h), and
+        // each has a save of its own.
         void syncUnlockAll(uint8_t *rdram)
         {
             const uint32_t campaign = load<uint32_t>(rdram, s_addresses->theCampaign);
             if (campaign == 0u)
                 return;
-            if (settings::get(settings::kUnlockAll) && !s_career)
+            if ((settings::get(settings::kUnlockAll) || online::inLobby()) && !s_career)
             {
                 store<uint32_t>(rdram, campaign + kAllAccess, 1u);
                 s_unlocked = true;

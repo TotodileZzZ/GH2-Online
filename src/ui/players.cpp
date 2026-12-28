@@ -6,16 +6,19 @@
 #include "dta.h"
 #include "highway/note_speed.h"
 #include "host/input.h"
+#include "net/online.h"
 #include "render/texture_store.h"
 #include "save/profiles.h"
 #include "save/save.h"
 #include "script.h"
+#include "settings/settings.h"
 #include "ui/seat_colors.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -146,14 +149,85 @@ namespace gh2
             ark::addFile("ui/image/gen/ghc_poster_black.png_ps2", textures::standIn(id, 128u, 32u));
         }
 
-        // Who holds a seat: the profile it plays as, else GUEST; "" for one
-        // not signed in.
+        // A guest who gave no name.
+        std::string guest() { return online::active() ? "CONVIDADO" : "GUEST"; }
+
+        // Who holds a seat: the profile it plays as, or a guest, by the name
+        // they gave if they did (ui/nick.h); "" for one not signed in. The
+        // other online PC's player by the name they go by there: their
+        // profile is that PC's, and none is made of it here.
         std::string holder(int seat)
         {
-            if (!save::seatSignedIn(seat))
+            if (seat != online::remoteSeat() && !save::seatSignedIn(seat))
                 return "";
-            const auto profile = save::seatProfile(seat);
-            return profile ? save::profiles().names[static_cast<size_t>(*profile)] : "GUEST";
+            const auto profile = seat != online::remoteSeat() ? save::seatProfile(seat) : std::nullopt;
+            const std::string name = seat == online::remoteSeat() ? online::peerName()
+                                     : profile ? save::profiles().names[static_cast<size_t>(*profile)]
+                                               : save::seatGuest(seat);
+            return name.empty() ? guest() : name;
+        }
+
+        // Who is hosting, as the main menu's list was last told.
+        std::vector<net::Room> s_rooms;
+        std::string roomRow(int number)
+        {
+            const auto room = std::find_if(s_rooms.begin(), s_rooms.end(), [&](const net::Room &r) { return r.number == number; });
+            if (room == s_rooms.end())
+                return "PROCURANDO...";
+            return (room->name.empty() ? "HOST" : room->name) + (room->state == net::Room::kTaken    ? " (JOGANDO)"
+                                                                 : room->state == net::Room::kUnlike ? " (OUTRA VERSAO)"
+                                                                                                     : "");
+        }
+
+        // {ghc_online_rooms look <0|1>}: this PC looks for who is hosting, or
+        // no more. {ghc_online_rooms changed}: 1 once each time that is not
+        // who it was. Of those: {ghc_online_rooms size}, how many;
+        // {ghc_online_rooms number <i>}, the one's in that place, which
+        // ghc_online_join takes; {ghc_online_rooms row <number>}, its line on
+        // the list, or for 0 that there are none yet.
+        script::Node rooms(const script::Call &call)
+        {
+            const std::string op = call.symbol(1);
+            const int n = call.size() > 2 ? static_cast<int>(call.number(2)) : 0;
+            const auto number = [](size_t of) { return script::Node{static_cast<uint32_t>(of), script::kInt}; };
+            if (op == "look")
+            {
+                online::look(n != 0);
+                s_rooms.clear();
+            }
+            if (op == "changed")
+            {
+                std::vector<net::Room> now = online::rooms();
+                const bool same = now == s_rooms;
+                s_rooms = std::move(now);
+                return number(same ? 0u : 1u);
+            }
+            if (op == "size")
+                return number(s_rooms.size());
+            if (op == "number" && n >= 0 && static_cast<size_t>(n) < s_rooms.size())
+                return number(static_cast<size_t>(s_rooms[static_cast<size_t>(n)].number));
+            if (op == "row")
+                return call.word(roomRow(n));
+            return number(0u);
+        }
+
+        // The seat signed in without its player being asked: the first one in
+        // as the nick kept (ui/nick.h); else, online, as a guest, in the
+        // lobby, for asking would take this PC off the other's screen, or
+        // beside a player already in. Else not, false.
+        bool signInUnasked(int seat)
+        {
+            const std::string nick = settings::text(settings::kPlayerName);
+            bool first = true;
+            for (int other = 0; other < kPlayers; ++other)
+                first = first && (other == seat || other == online::remoteSeat() || !save::seatSignedIn(other));
+            if (first && !nick.empty())
+                save::signInAs(seat, nick);
+            else if (online::active() && (!first || online::inLobby()))
+                save::keepSeatProfile(seat, std::nullopt);
+            else
+                return false;
+            return true;
         }
 
         // dta/profiles.dta's, a seat by number from 0, a profile by its row
@@ -168,6 +242,9 @@ namespace gh2
         // {ghc_profile ink <seat> <game> <colour>}: a packed red (pack_color)
         //   in the seat's colour from that game's menus, as its poster's.
         // {ghc_profile pick <seat> <row>}: it plays as that one, -1 a guest.
+        // {ghc_profile unasked <seat>}: it is signed in without the profile
+        //   screen, by the nick kept or online as a guest; 0 if not, and that
+        //   screen is to be put up.
         // {ghc_profile taken <name> [<row>]}: whether a profile has it, any
         //   case, but for the one in <row>.
         // {ghc_profile seat_of <row>}: the seat that plays as it, -1 for none.
@@ -180,7 +257,8 @@ namespace gh2
         // {ghc_profile drop <seat>}: its player signs out and drops out.
         // {ghc_profile joined <menu>}: a seat taken by another controller
         //   since the last call, on Multiplayer's screen or, with <menu> 1,
-        //   the main menu's, where whoever presses takes P1; -1 for none.
+        //   the main menu's, where whoever presses takes P1; -1 for none, nor
+        //   the seat the other online PC's player has.
         // {ghc_profile seen}: who sits now is no join, as a menu opens.
         // {ghc_profile pref <seat> speed|length}: what it plays with, its
         //   profile's own else the game's (highway/note_speed.h).
@@ -268,6 +346,8 @@ namespace gh2
                 }
                 return {};
             }
+            if (op == "unasked")
+                return number(signInUnasked(n) ? 1 : 0);
             if (op == "hold")
             {
                 holdSeats(n != 0);
@@ -339,11 +419,12 @@ namespace gh2
                 const uint32_t starts = startSeats();
                 const bool any = s_step || (n != 0 && starts != s_seenStarts);
                 int joined = -1;
+                const int local = onlineLocalSeat();
                 std::string now[kPlayers];
                 for (int seat = 0; seat < kPlayers; ++seat)
                     now[seat] = seatDevice(seat);
                 for (int seat = 0; seat < kPlayers && joined < 0; ++seat)
-                    if (any && !now[seat].empty() &&
+                    if (any && !now[seat].empty() && (local < 0 || seat == local) &&
                         std::find(std::begin(s_seen), std::end(s_seen), now[seat]) == std::end(s_seen))
                         joined = seat;
                 std::copy(std::begin(now), std::end(now), std::begin(s_seen));
@@ -351,6 +432,24 @@ namespace gh2
                 return number(joined);
             }
             return {};
+        }
+
+        // Whether a seat's player hosts the online lobby or came to it.
+        std::string part(int seat) { return seat == 0 ? "HOST" : "CONVIDADO"; }
+
+        // A seat's line on Multiplayer's screen: who holds it, or how to. In
+        // the online lobby whether they host or came to one goes with their
+        // name, and is all there is to a guest who gave none.
+        std::string seatLine(int seat)
+        {
+            if (seat == online::awaitedSeat())
+                return "esperando...";
+            const std::string who = holder(seat);
+            if (who.empty())
+                return "press START to join";
+            if (online::localSeat() < 0)
+                return who;
+            return who == guest() ? part(seat) : who + " (" + part(seat) + ")";
         }
 
         // {ghc_players step <0|1>}: Multiplayer's screen came up or went.
@@ -374,9 +473,9 @@ namespace gh2
                 bool changed = false;
                 for (int seat = 0; seat < kPlayers; ++seat)
                 {
-                    const std::string label = holder(seat);
-                    changed = changed || label != s_drawn[seat];
-                    s_drawn[seat] = label;
+                    const std::string line = seatLine(seat);
+                    changed = changed || line != s_drawn[seat];
+                    s_drawn[seat] = line;
                 }
                 return {changed ? 1u : 0u, script::kInt};
             }
@@ -385,9 +484,8 @@ namespace gh2
             const int seat = static_cast<int>(call.number(2));
             if (op == "row" && seat >= 0 && seat < kPlayers)
             {
-                const std::string text =
-                    seatTag(seat) + (s_drawn[seat].empty() ? std::string("press START to join") : s_drawn[seat]);
-                return {script::symbol(call.rdram, call.ctx, call.runtime, text), script::kSymbol};
+                return {script::symbol(call.rdram, call.ctx, call.runtime, seatTag(seat) + s_drawn[seat]),
+                        script::kSymbol};
             }
             return {};
         }
@@ -398,14 +496,70 @@ namespace gh2
         return "P" + std::to_string(seat + 1) + "  ";
     }
 
+    std::string onlineName(int seat)
+    {
+        if (online::localSeat() < 0 || seat < 0 || seat >= kPlayers)
+            return "";
+        const std::string who = holder(seat);
+        return who == guest() ? part(seat) : who;
+    }
+
     void installPlayers(PS2Runtime &)
     {
         script::addCommand("ghc_players", command);
         script::addCommand("ghc_profile", profile);
+        // {ghc_online_on}: 1 with online on in the settings.
+        // {ghc_online_host}, {ghc_online_join <number>}: into the lobby, as
+        // Multiplayer opens (main_menu.dta), 0 for a host no longer there to
+        // join; and {ghc_online_leave} out of it.
+        script::addCommand("ghc_online_on", [](const script::Call &) {
+            return script::Node{online::active() ? 1u : 0u, script::kInt};
+        });
+        script::addCommand("ghc_online_host", [](const script::Call &) {
+            online::host();
+            return script::Node{};
+        });
+        script::addCommand("ghc_online_join", [](const script::Call &call) {
+            return script::Node{online::join(call.index(1)) ? 1u : 0u, script::kInt};
+        });
+        script::addCommand("ghc_online_leave", [](const script::Call &) {
+            online::leave();
+            return script::Node{};
+        });
+        script::addCommand("ghc_online_rooms", rooms);
+        // {ghc_online_lobby}: 1 while the lobby is on. {ghc_online_alone}: 1
+        // while it is and the other PC is not in it yet (dta/players.dta
+        // starts no mode until it is).
+        script::addCommand("ghc_online_lobby", [](const script::Call &) {
+            return script::Node{onlineLocalSeat() >= 0 ? 1u : 0u, script::kInt};
+        });
+        script::addCommand("ghc_online_alone", [](const script::Call &) {
+            return script::Node{online::awaitedSeat() >= 0 ? 1u : 0u, script::kInt};
+        });
+        // {ghc_online_sync_name}: this PC's player goes by the same name on
+        // the other as here, so both show the same two; signed in first if
+        // their controller is not. Each poll of Multiplayer's screen
+        // (profiles.dta); nothing off the lobby.
+        script::addCommand("ghc_online_sync_name", [](const script::Call &) {
+            const int seat = online::localSeat();
+            if (seat < 0 || seatDevice(seat).empty())
+                return script::Node{};
+            if (!save::seatSignedIn(seat))
+                signInUnasked(seat);
+            online::tellName(holder(seat));
+            return script::Node{};
+        });
         seatPosters();
         // Profiles' (dta/profiles.dta, patched with the menus, which hold it).
         // The splash takes only Start, which picks a profile (main_menu.dta).
         locale::add("ghc_press_start", "PRESS START");
+        locale::add("ghc_online_lost", "CONEXAO PERDIDA!"); // gameplay/online/online_song.cpp's
+        locale::add("ghc_online_ask", "MULTIPLAYER ONLINE"); // main_menu.dta's
+        locale::add("ghc_online_ask_host", "SER O HOST (PLAYER 1)");
+        locale::add("ghc_online_ask_join", "ENTRAR COMO CLIENTE (PLAYER 2)");
+        locale::add("ghc_online_pick_host", "ESCOLHA O HOST");
+        locale::add("ghc_online_unplugged", "SEM CONTROLE!"); // ui/online_menus.cpp's
+        locale::add("ghc_online_hold", "SEGURE PARA DESISTIR");
         locale::add("ghc_join", "press START");
         locale::add("ghc_profile_help", "PROFILE");
         locale::add("ghc_choose_profile", "CHOOSE PROFILE");
