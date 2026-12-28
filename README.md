@@ -1,134 +1,123 @@
-> [!NOTE]
-> GH Classic is in active development. Expect bugs, missing features and things changing between releases.
+# GH2-Online
 
-# Guitar Hero Classic
+Online de 2 jogadores para o **Guitar Hero II** no **PC** e no **PS5**, um jogando contra (ou com) o outro, sem servidor: os dois jogos falam direto pela rede.
 
-![Guitar Hero II running in GH Classic](assets/gameplay.gif)
+> **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) and a PS5 homebrew port (`ps5/`). PC and PS5 can play together. No game files are included. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
 
-**Guitar Hero Classic** is a modded recompilation of Guitar Hero II for the PS2 that runs natively on Windows, macOS and Linux. It aims to create the most streamlined experience for playing all 3 of the classic Harmonix Guitar Hero games in a single package with minimal setup required.
+Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.9.3 em desenvolvimento (commit `4e91fb5`), modificado em dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
 
-[![Join the Discord](https://img.shields.io/badge/Join_the_Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge)](https://discord.gg/EtQcnHqn3)
+**Aqui não tem nada do jogo:** nem a ISO, nem o código gerado a partir dela. Você precisa da sua própria cópia do Guitar Hero II de PS2.
 
-## Features
+## O que funciona
 
-- Fully playable campaigns for Guitar Hero, Guitar Hero 2 (both on PS2 and Xbox 360) and GH80s
-- Swap between the note engine of GH2, or GH1 if you really hate yourself
-- Quickplay mixing featuring every song from every game, for every character skin, with every guitar, in every venue
-- Custom songs from Clone Hero charts, with taps, opens, extended sustains and a generated band and venue
-- Practice mode and song speedups for every song
-- Player profiles and local multiplayer
-- Custom Vulkan rendering engine lets you play with the PS2's original look, the Xbox 360's, or anything in between
-- Any resolution, uncapped frame rate, plus MSAA, TAA, and mipmaps
-- Modern QOL improvements like note streaks, custom note speed and highway lengths, independent A/V sync, and more!
-- Autodetects guitar, gamepad, and keyboard controls
-- Photo mode
+- PC com PC e PC com PS5, com qualquer um dos dois sendo o host
+- Face-Off, Pro Face-Off e Co-op, com a pista, os pontos e o medidor do outro jogador ao vivo
+- Menu dentro do jogo: ser o host (P1) ou entrar como cliente (P2), com a lista dos hosts achados na rede
+- Nick de cada jogador nas telas e na própria pista
+- Música customizada que o outro não tem é enviada na hora (até 400 MB)
+- Segurar Start na música desiste, e os dois voltam para a tela de modos ainda conectados
+- No PS5: DualSense, som, saves, músicas customizadas e o nome do usuário do console como nick do P1
 
-## Requirements
-- Legally obtained disc images for the following games in `.chd`, `.iso` or `.bin`:
-  - **Required:**
-    - Guitar Hero II (PS2), USA (SLUS-21447) or Europe/Australia (SLES-54442)
-  - **Optional, any region:**
-    - Guitar Hero (PS2)
-    - Guitar Hero II (360)
-    - Guitar Hero Encore: Rocks the 80s (PS2)
-- A GPU with Vulkan support
+**Não tem:** servidor na internet, mais de 2 jogadores e pausa na música online. A câmera e a plateia podem ser diferentes em cada tela.
 
-## Install
+**Falta testar:** dois PCs em casas diferentes, o modo local de 2 jogadores no console (só foi testado no PC, com a mesma versão compilada para Linux), guitarras de verdade no online e guitarra USB no PS5.
 
-Grab the latest [Releases](https://github.com/noahbaxter/GHClassic/releases).
+## Testado em
 
-- **Windows and Linux:** unzip the portable folder install anywhere and put your disc images in the `PUT_DISC_HERE` folder beside the game. Windows will show a SmartScreen prompt the first time since the exe is unsigned: More info, then Run anyway.
-- **macOS:** open the disk image and drag GH Classic to Applications. Run it once and it opens the folder your disc images go in (`~/Library/Application Support/GHClassic/PUT_DISC_HERE`).
+| Onde | Como |
+|---|---|
+| Windows 11 | PC com PC, com os dois jogos na mesma máquina, direto e com a conexão passando por outro computador (ZeroTier) |
+| PS5 com homebrew (nexHEN e ShadowMount) | sozinho e online com o PC, na rede de casa |
+| Disco | Guitar Hero II de PS2, americano (SLUS-21447) |
 
-### Game files
+## PC
 
-Everything GHC needs is stored in one folder. Windows and Linux are portable installs, so just place the extracted zip anywhere you want. On macOS it's at `~/Library/Application Support/GHClassic`.
+Precisa de Git, Python 3.11 ou mais novo e uma placa de vídeo com Vulkan. No Windows o compilador é baixado sozinho.
 
-| Item             | Description                               |
-| ---------------- | ----------------------------------------- |
-| `PUT_DISC_HERE/` | Your disc images                          |
-| `settings.ini`   | Every setting, includes some not in menus |
-| `input.ini`      | Controller bindings                       |
-| `save.bin`       | Profiles, scores and every band's progress |
-| `state.ini`      | Last picked song, setlist and menus       |
-| `songs/`         | Custom song index, and `badsongs.txt` listing charts that failed to load |
-| `GHClassic.log`  | The last session's log, for bug reports   |
-
-## Controls
-
-|            | Keyboard            | Gamepad           |
-| ---------- | ------------------- | ----------------- |
-| Frets      | `1` `2` `3` `4` `5` | L2 L1 R1 R2 Cross |
-| Strum      | Up, Down            | D-pad up, down    |
-| Start      | Enter               | Start             |
-| Star power | Right Shift         | Select            |
-| Whammy     |                     | Left stick up     |
-
-### Menus
-
-|                     | Keyboard     | Gamepad                    |
-| ------------------- | ------------ | -------------------------- |
-| Move                | Up, Down     | D-pad/left stick up, down  |
-| Select (green)      | Enter, Space | A                          |
-| Back (red)          | Esc          | B                          |
-| Yellow              | `3`          | Y                          |
-| Blue                | `4`          | X                          |
-| Orange              | `5`          | LB                         |
-| Start               | Tab          | Start                      |
-| Select (star power) | Shift        | Back                       |
-
-Menu controls can be rebound in `input.ini` under `[menu keyboard]` and `[menu gamepad]`.
-
-Any device can play in pad mode, where a fret press strums on its own, from the Controllers screen's MODE row (Options > Settings), keyboard included.
-
-Certain guitars with built-in profiles should auto detect: PS3, Wii (through a raphnet adapter), Xbox 360, Rock Band 4 and World Tour PC. Anything else can be remapped in-game.
-
-There's also `input.ini` that lists every device's current bindings, which sits beside the game on Windows and Linux, and in `~/Library/Application Support/GHClassic` on macOS.
-Fullscreen is `Cmd+F` on macOS, `F11` elsewhere.
-
-## Building from source
-
-Needs Git, Python 3.11+, and Xcode Command Line Tools on macOS. Linux also needs a C++ compiler and SDL's build headers (Fedora below; on Bazzite or SteamOS, build in a distrobox).
-
-```sh
-git clone --recurse-submodules https://github.com/noahbaxter/GHClassic.git && cd GHClassic
-scripts/play.sh "/path/to/Guitar Hero II (USA).iso"   # scripts\play.cmd on Windows
+```
+git clone --recurse-submodules https://github.com/TotodileZzZ/GH2-Online.git
+cd GH2-Online
+python tools/ghc.py build "C:\caminho\Guitar Hero II (USA).iso"
+python tools/ghc.py play
 ```
 
-<details><summary>Linux packages (Fedora)</summary>
+Para ligar o online, no `settings.ini` do jogo:
 
-```sh
-sudo dnf install gcc-c++ libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXfixes-devel libXi-devel libXScrnSaver-devel libXtst-devel libXinerama-devel libxkbcommon-devel wayland-devel wayland-protocols-devel mesa-libGL-devel mesa-libEGL-devel libdrm-devel mesa-libgbm-devel libdecor-devel alsa-lib-devel pulseaudio-libs-devel pipewire-devel dbus-devel ibus-devel systemd-devel libusb1-devel
 ```
-</details>
+[online]
+online_mode = on
+```
 
-## How Was AI Used?
+O resto pode ficar como está. `player_name` guarda o nick (vazio, o jogo pergunta) e `online_peer_ip` só é preciso se a lista de hosts ficar vazia: nele vai o IP do **outro** PC.
 
-Generative AI was used to write code and nothing else. This README and any other text a user may see is 100% written by me (or the original developers).
+### Jogar
 
-No texture, image, video, audio file or any other game asset was generated or AI upscaled. Some assets like fonts and glyphs were vectorized through tracing or modified through image manipulation tools like GIMP and PIL scripts, but the vast majority of what you see is what is on the discs, just rendered at a higher resolution and framerate. In some cases assets are converted at run time for inter-engine compatibility.
+1. Os dois precisam da **mesma versão** do jogo.
+2. Na mesma casa, é só estar na mesma rede. Cada um na sua, os dois PCs entram na mesma rede do [ZeroTier](https://www.zerotier.com).
+3. Um escolhe MULTIPLAYER e SER O HOST. O outro escolhe MULTIPLAYER e ENTRAR COMO CLIENTE, e depois o nome do host na lista.
+4. O host escolhe o modo, o lugar e a música. Cada um escolhe o seu personagem, a guitarra e a dificuldade.
 
-The game is recompiled with my [fork](https://github.com/noahbaxter/PS2Recomp/tree/ghrecomp) of the [PS2Recomp](https://github.com/ran-j/PS2Recomp) project and runs original game code (mostly) unchanged. Everything built around that core recomp (renderer, audio, input, saves, etc.) was written with Claude Code. To be clear I've been a professional software developer since 2018 and while this is my first time playing around with emulation/graphics, I am not "vibe coding" something I have no understanding of. All code is reviewed, and all macro decisions are ultimately being painstakingly made by me.
+Se o Windows perguntar sobre o firewall, permita: o jogo usa a porta **UDP 7777**.
 
-## Credits
+## PS5
 
-This project is built on top of a lot of excellent work by others. Please give most of the credit to these fine folk.
+Precisa de um PS5 desbloqueado que abra homebrew. Compila no Linux, ou no Windows pelo WSL, com Clang 19, LLD, CMake, Ninja, ccache, Python 3 e `glslang`.
 
-- [PS2Recomp](https://github.com/ran-j/PS2Recomp) ([fork](https://github.com/noahbaxter/PS2Recomp/tree/ghrecomp))
-- [luisfelipe1004](https://github.com/luisfelipe1004): [performance patches](https://github.com/noahbaxter/GHClassic/compare/a04cdbfc...d3485bef) for steady frame pacing
-- Project Deluge: debug builds of GH1, GH2 and Rocks the 80s that the function names come from, matched onto the retail executable
-- [MiloHax](https://github.com/hmxmilohax): those builds collected ([milo-executable-library](https://github.com/hmxmilohax/milo-executable-library)), menu script references ([milo-script-library](https://github.com/hmxmilohax/milo-script-library)), and [gh2-calibration-fix](https://github.com/hmxmilohax/gh2-calibration-fix)
-- [PCSX2](https://github.com/PCSX2/pcsx2) and [psx-spx](https://psx-spx.consoledev.net/): SPU2 reference code/reverb coefficients
-- [ps2tek](https://github.com/PSI-Rockin/ps2tek): PS2 hardware reference
-- [ps2sdk](https://github.com/ps2dev/ps2sdk) and mymc: memory card format, sound library names
-- [libchdr](https://github.com/rtissera/libchdr): reading `.chd` disc images
-- [Redump](http://redump.org/): disc hashes the images are checked against
-- ["Silent Hill 3 Ps2 Game cover"](https://skfb.ly/oR9ZT) by eyewideasca, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): the campaign picker's game case
-- [generalrose](https://www.steamgriddb.com/grid/681069) and [David0Mario](https://www.steamgriddb.com/logo/59969) on SteamGridDB: the icon's GH2 cover art and GH1 logo
-- [Staszek Szybki Jest](https://commons.wikimedia.org/wiki/File:Simple_gold_crown.svg) on Wikimedia Commons: the full combo crown (public domain)
+1. Clone e compile o [ps5-plume-triangle](https://github.com/Nazky/ps5-plume-triangle), de Nazky, e clone o [gta4-ps5](https://github.com/elripalda/gta4-ps5), de elripalda. Deles vêm o SDK, o Vulkan (RADV) e o empacotador.
+2. Compile primeiro a versão de PC deste repositório, como acima. O código gerado da sua ISO e as bibliotecas saem de lá.
+3. Diga onde está cada coisa e prepare a pasta de trabalho, só na primeira vez:
 
-## License
+   ```
+   export PS5_TRIANGLE=~/ps5-plume-triangle GTA4_PS5=~/gta4-ps5 GH2_OBRA=~/gh2ps5
+   bash ps5/scripts/preparar.sh
+   ```
 
-GPL-3.0, see [LICENSE](LICENSE).
+   Se o jogo de PC foi compilado no Windows, defina também `GH2_DEPS` (veja o começo do `preparar.sh`).
+4. Compile e empacote:
 
-This is an unofficial fan project, not affiliated with or endorsed by Activision, Harmonix or RedOctane. Guitar Hero and all related names, marks and games belong to their owners. This repository does not include any game assets. You need your own copy of the game to build or play it.
+   ```
+   bash ps5/scripts/compilar.sh configure
+   bash ps5/scripts/empacotar.sh $GH2_OBRA/build $PS5_TRIANGLE $GTA4_PS5
+   ```
+
+5. Copie a pasta `PPSA98604`, criada em `$GH2_OBRA/build/ps5-app`, para dentro de `ps5/`, e ponha a sua ISO em `PUT_DISC_HERE`.
+6. Com o jogo fechado e o FTP do console ligado na porta 2121:
+
+   ```
+   export PS5_IP=192.168.0.10 PS5_PASTA=/data/homebrew/PPSA98604
+   python3 ps5/scripts/enviar.py
+   ```
+
+No console o online já vem ligado e o P1 usa o nome do usuário do PS5. As músicas customizadas ficam na pasta `songs` do jogo. O PS5 não tem ZeroTier, então o online dele é só na rede de casa.
+
+O port não muda o fonte do PC: o `ps5/port/aplicar.py` faz as alterações numa cópia. Quando mudar uma edição dele, rode `ps5/scripts/restaurar.sh` antes de compilar de novo.
+
+## Segurança
+
+O online **não tem senha**: quem está na mesma rede consegue ver a sala e entrar. Use na rede de casa ou por uma VPN, como o ZeroTier, e não abra a porta para a internet.
+
+## Pastas
+
+| Pasta | O que é |
+|---|---|
+| `src/net/` | rede: conexão, salas, envio de músicas e a linha do tempo do outro jogador |
+| `src/gameplay/online/` | a partida online |
+| `src/ui/` | menus do online, nicks e o nome na pista (`online_*`, `nick*`, `track_names*`) |
+| `ps5/port/` | o que muda para o PS5 |
+| `ps5/scripts/` | preparar, compilar, empacotar, enviar e ler o registro do console |
+| `ps5/testes/` | roteiros de menu e testes do port, sem precisar do console |
+| `tests/`, `scenarios/` | testes do GHClassic, mais os do online |
+
+O resto é do GHClassic.
+
+## Créditos e licença
+
+- [noahbaxter](https://github.com/noahbaxter/GHClassic) e colaboradores: GHClassic, base de tudo aqui. Os créditos dele estão em [README.GHClassic.md](README.GHClassic.md#credits)
+- [Nazky](https://github.com/Nazky/ps5-plume-triangle): ps5-plume-triangle, a base de vídeo e controle no PS5
+- [elripalda](https://github.com/elripalda/gta4-ps5): gta4-ps5, de onde vêm partes da camada do PS5
+- [mihawk-99](https://github.com/mihawk-99/PS5_Vulkan): Vulkan e ferramentas do PS5
+- Código do online e do port escrito com a IA Claude (Claude Code), dirigido e testado por [TotodileZzZ](https://github.com/TotodileZzZ)
+
+Licença **GPL-3.0**, a mesma do GHClassic (veja [LICENSE](LICENSE)).
+
+Guitar Hero é marca da Activision; PlayStation e PS5 são marcas da Sony. Use com a sua cópia do jogo.
