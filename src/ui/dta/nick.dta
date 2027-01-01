@@ -37,7 +37,7 @@
          {set [next_screen] $next}
          {set [joining] $joining}
          {set [at] ghc_nick_kept}
-         {ui goto_screen $this}
+         {ghc_user_goto $this}
       )
       (enter
          {ghc_profile hold 1}

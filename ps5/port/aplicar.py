@@ -33,25 +33,17 @@ def put(a, b):
         b.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(a, b)
 
-for f in ("ps5.h", "ps5.cpp", "ps5_libc_mais.c"):
+for f in ("ps5.h", "ps5.cpp", "ps5_http.h", "ps5_libc_mais.c"):
     put(port / "novos/src/host" / f, src / "src/host" / f)
 put(port / "ps5_libc_extras.c", src / "src/host/ps5_libc_extras.c")
 put(port / "novos/src/ui/console_name.h", src / "src/ui/console_name.h")
 
 edit(src / "CMakeLists.txt",
-    ("FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator glslang)",
-     """if(PS5)
-    # The shader compiler runs on the machine that builds.
-    FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator)
-    find_program(GHC_HOST_GLSLANG glslang REQUIRED NO_CMAKE_FIND_ROOT_PATH)
-    add_executable(glslang-standalone IMPORTED GLOBAL)
-    set_target_properties(glslang-standalone PROPERTIES IMPORTED_LOCATION "${GHC_HOST_GLSLANG}")
-    target_compile_definitions(vk-bootstrap PRIVATE _DIRECT2DISPLAY)
-    # Its link-time code would lose the PS5's emulated TLS.
-    set_property(TARGET ps2_runtime PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)
-else()
-FetchContent_MakeAvailable(SDL3 volk vk-bootstrap VulkanMemoryAllocator glslang)
-endif()"""),
+    ("    set(GHC_GLSLANG \"${GHC_HOST_GLSLANG}\")\n",
+     "    set(GHC_GLSLANG \"${GHC_HOST_GLSLANG}\")\n    if(PS5)\n"
+     "        target_compile_definitions(vk-bootstrap PRIVATE _DIRECT2DISPLAY)\n"
+     "        # Its link-time code would lose the PS5's emulated TLS.\n"
+     "        set_property(TARGET ps2_runtime PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)\n    endif()\n"),
     ("add_executable(GHClassic\n",
      "if(PS5)\n    # C, apart from the game's C++ precompiled headers.\n    add_library(ps5_libc STATIC src/host/ps5_libc_extras.c src/host/ps5_libc_mais.c)\n"
      "    set_source_files_properties(src/host/ps5_libc_mais.c PROPERTIES COMPILE_OPTIONS -fno-builtin)\n"
@@ -59,7 +51,32 @@ endif()"""),
     ("# Winsock, for the online play's UDP transport",
      "if(PS5)\n    target_link_options(GHClassic PRIVATE -Wl,--allow-multiple-definition)\n    target_link_libraries(GHClassic PRIVATE ps5_libc SceUserService ScePad SceAudioOut SceSystemService)\nendif()\n"
      "# Winsock, for the online play's UDP transport"),
+    # No curl there: src/host/ps5_http.h. GHC_PLAIN_HTTP has it on Linux too,
+    # for the tests.
+    ("add_library(ghc_curl INTERFACE)\nif(APPLE)\n",
+     "add_library(ghc_curl INTERFACE)\nif(PS5 OR GHC_PLAIN_HTTP)\n"
+     "    target_compile_definitions(ghc_curl INTERFACE GHC_PLAIN_HTTP)\nelseif(APPLE)\n"),
 )
+
+# No Discord there to tell.
+edit(src / "src/online/discord_ipc.cpp",
+    ("            for (const std::string &folder : folders())\n            {\n                const std::string path",
+     "#ifdef __PROSPERO__\n            return -1;\n#endif\n"
+     "            for (const std::string &folder : folders())\n            {\n                const std::string path"))
+
+# The leaderboards' requests.
+edit(src / "src/online/http.cpp",
+    ("#include <curl/curl.h>\n#ifdef __linux__\n#include <dlfcn.h>\n#endif\n",
+     '#ifdef GHC_PLAIN_HTTP\n#include "host/ps5_http.h"\n#else\n#include <curl/curl.h>\n#ifdef __linux__\n#include <dlfcn.h>\n#endif\n#endif\n'),
+    ("        struct Curl\n        {\n",
+     "#ifdef GHC_PLAIN_HTTP\n"
+     "        Reply request(const std::string &url, const std::string &type, const std::string *body, const std::string &bearer,\n"
+     "                      int seconds)\n        {\n"
+     "            plain_http::Answer a = plain_http::request(url, type, body, bearer, seconds, kMostReply);\n"
+     "            return {a.status, std::move(a.body)};\n        }\n#else\n"
+     "        struct Curl\n        {\n"),
+    ("            reply.status = static_cast<int>(status);\n            return reply;\n        }\n",
+     "            reply.status = static_cast<int>(status);\n            return reply;\n        }\n#endif\n"))
 
 edit(src / "src/main.cpp",
     ('#include "host/audio.h"\n', '#include "host/audio.h"\n#include "host/ps5.h"\n'),
@@ -386,7 +403,7 @@ edit(src / "src/ui/nick.cpp",
     bool typing() { return s_typing; }
 """))
 edit(src / "src/ui/players.cpp",
-    ('#include "settings/settings.h"\n#include "ui/seat_colors.h"\n', '#include "settings/settings.h"\n#include "ui/nick.h"\n#include "ui/seat_colors.h"\n'),
+    ('#include "ui/hud_mode.h"\n#include "ui/seat_colors.h"\n', '#include "ui/hud_mode.h"\n#include "ui/nick.h"\n#include "ui/seat_colors.h"\n'),
     ("            if (first && !nick.empty())\n                save::signInAs(seat, nick);\n",
      "            // The console's own player: P1, or whichever seat is theirs online.\n"
      "            const int local = online::localSeat();\n"
@@ -397,17 +414,17 @@ edit(src / "src/ui/dta/nick.dta",
     ("            ({== $option ghc_nick_kept} {ghc_nick kept})\n            ({&& {== $option ghc_nick_type} {!= {ghc_nick kept} \"\"}} {localize ghc_nick_other})\n",
      "            ({== $option ghc_nick_kept} {ghc_nick kept [seat]})\n            ({&& {== $option ghc_nick_type} {!= {ghc_nick kept [seat]} \"\"}} {localize ghc_nick_other})\n"),
     ("               {ghc_nick take [seat] {ghc_nick kept} 1}\n", "               {ghc_nick take [seat] {ghc_nick kept [seat]} 1}\n"))
-# The console's player's own menu has no nick to change: it opens on LEFTY FLIP.
+# The console's player's own menu has no PROFILE page, whose rows are the nick
+# and the profile's name: it starts at LEADERBOARDS.
 edit(src / "src/ui/dta/profiles.dta",
-    ("         {set [poster] TRUE}\n         {$this take $seat}\n",
-     "         {set [poster] TRUE}\n         {$this take $seat}\n         {set [rows]\n            {if_else {ghc_nick console $seat}\n"
-     "               (ghc_profile_lefty ghc_profile_speed ghc_profile_length ghc_profile_drop)\n"
-     "               (ghc_profile_change ghc_profile_lefty ghc_profile_speed ghc_profile_length ghc_profile_drop)\n            }\n         }\n"),
-    ("         {do\n            ($k 1)\n            ($rx 0) ($ry 0) ($rz 0)\n",
-     "         {do\n            ($k {if_else {== {elem [rows] 0} ghc_profile_lefty} 0 1})\n            ($rx 0) ($ry 0) ($rz 0)\n"),
-    # Every row's label from the first time, for whoever's menu has more of them.
-    ("            {foreach_int $i 0 {size [rows]} {push_back $labels {sprint \"ghc_row\" $i \".lbl\"}}}\n",
-     "            {foreach_int $i 0 5 {push_back $labels {sprint \"ghc_row\" $i \".lbl\"}}}\n"))
+    ("            [main_rows]\n",
+     "            {if_else {ghc_nick console [seat]}\n"
+     "               (ghc_profile_board ghc_profile_frets ghc_profile_hud ghc_profile_drop)\n"
+     "               [main_rows]}\n"),
+    ("                  {$this turn none {switch [page] (ghc_profile_board 1) (ghc_profile_hud 3) 0}}\n",
+     "                  {$this turn none\n"
+     "                     {'-' {switch [page] (ghc_profile_board 1) (ghc_profile_hud 3) 0}\n"
+     "                        {if_else {ghc_nick console [seat]} 1 0}}}\n"))
 
 edit(src / "src/host/input.cpp",
     ('#include "host/owner.h"\n', '#include "host/owner.h"\n#include "host/ps5.h"\n'),
@@ -426,11 +443,13 @@ edit(src / "src/host/sdl_devices.cpp",
 edit(src / "src/host/vulkan_frontend.cpp",
     ('#include "host/perf.h"\n', '#include "host/perf.h"\n#include "host/ps5.h"\n'),
     ("        const int width = settings::get(settings::kWidescreen) ? kWindowWidthWide : kWindowWidth;\n"
-     "        s.window = SDL_CreateWindow(title, width, kWindowHeight, flags);\n",
+     "        s.window = s.hidden ? SDL_CreateWindow(title, width, kWindowHeight, flags)\n"
+     "                            : host::window_place::open(title, width, kWindowHeight, flags);\n",
      "#ifdef __PROSPERO__\n        // A stand-in for SDL's events, the TV's size.\n"
      "        s.window = SDL_CreateWindow(title, 3840, 2160, 0);\n#else\n"
      "        const int width = settings::get(settings::kWidescreen) ? kWindowWidthWide : kWindowWidth;\n"
-     "        s.window = SDL_CreateWindow(title, width, kWindowHeight, flags);\n#endif\n"),
+     "        s.window = s.hidden ? SDL_CreateWindow(title, width, kWindowHeight, flags)\n"
+     "                            : host::window_place::open(title, width, kWindowHeight, flags);\n#endif\n"),
     ("        if (timing::fullscreen || (!s.hidden && settings::get(settings::kFullscreen)))\n",
      "#ifndef __PROSPERO__\n        if (timing::fullscreen || (!s.hidden && settings::get(settings::kFullscreen)))\n"),
     ("            SDL_SetWindowFullscreen(s.window, true);\n            SDL_SyncWindow(s.window);\n        }\n",

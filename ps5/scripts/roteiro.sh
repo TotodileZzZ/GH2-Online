@@ -11,7 +11,7 @@ sed -E 's/^(check_updates +=) +true/\1 false/; s/^(online_mode +=) off/\1 on /' 
 for s in "$@"; do sed -i -E "s|^(${s%%=*} *=) *[^#]*|\1 ${s#*=} |" "$O/settings.ini"; done
 export SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json XDG_DATA_HOME=$O/dados
 cd $W/build-linux
-timeout ${LIMITE:-400} ./GHClassic "$ISO" --mute --res 480p --shot-every 100000000 \
+timeout ${LIMITE:-400} ./GHClassic "$ISO" ${EXTRA:-} --mute --res 480p --shot-every 100000000 \
   --settings "$O/settings.ini" --save "$O/save.bin" --shots "$O" --scenario "$R/testes/roteiros/$name.dta" > "$O/saida.log" 2>&1
 echo "rc $?"
 cat "$O/saida.log" "$O"/dados/*/GHClassic.log 2>/dev/null | grep -E "${VER:-scenario|online|FAIL|screen\]|crash|error}" | grep -vE "ps2xIOP" | tail -n ${LINHAS:-60} | cut -c1-200

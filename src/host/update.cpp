@@ -64,8 +64,11 @@ namespace gh2::update
 
     bool offer()
     {
+        // The releases are GHClassic's own, which put over this game would
+        // take the online out of it: none is ever offered.
+        constexpr bool kOffers = false;
         // An untagged build is no release and asks nothing.
-        if (!isRelease(build::kVersion))
+        if (!kOffers || !isRelease(build::kVersion))
             return false;
         const std::string newest = newerRelease(fetch(kReleases), build::kVersion);
         if (newest.empty())

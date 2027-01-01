@@ -1,10 +1,10 @@
 # GH2-Online
 
-Online de 2 jogadores para o **Guitar Hero II** no **PC** e no **PS5**, um jogando contra (ou com) o outro, sem servidor: os dois jogos falam direto pela rede.
+Online de 2 jogadores para o **Guitar Hero II** no **PC** e no **PS5**, um jogando contra (ou com) o outro, sem servidor: os dois jogos falam direto pela rede. Com um launcher em português no PC e um ranking próprio, opcional.
 
-> **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) and a PS5 homebrew port (`ps5/`). PC and PS5 can play together. The game's disc image is not included: you need your own. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
+> **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) a PS5 homebrew port (`ps5/`), a Windows launcher (`launcher/`) and a self-hosted leaderboard (`servidor/`); nothing is sent to GHClassic's own service. PC and PS5 can play together. The game's disc image is not included: you need your own. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
 
-Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.9.3 em desenvolvimento (commit `4e91fb5`), modificado em dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
+Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.10 (commit `32a9581`), modificado em dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
 
 **A ISO do jogo não vem junto**, nem aqui nem nos pacotes prontos. Você precisa da sua própria cópia do Guitar Hero II de PS2.
 
@@ -17,7 +17,7 @@ Nos [Releases](../../releases):
 | `GH2-Online-PC.zip` | Windows 10 ou 11 de 64 bits, com o online já ligado |
 | `GH2-Online-PS5.zip` | PS5 desbloqueado, com nexHEN e ShadowMount |
 
-Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. Os dois jogadores precisam da mesma versão.
+Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. Os dois jogadores precisam da mesma versão: a 1.1.0 não joga com a 1.0.0.
 
 ## O que funciona
 
@@ -27,11 +27,13 @@ Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. 
 - Nick de cada jogador nas telas e na própria pista
 - Música customizada que o outro não tem é enviada na hora (até 400 MB)
 - Segurar Start na música desiste, e os dois voltam para a tela de modos ainda conectados
+- Launcher no PC: ISO, nick, músicas, imagem, som, online e a aba Controles, que mostra cada aparelho ligado e troca os botões
+- Ranking próprio das músicas tocadas sozinho, num servidor seu; nada vai para o ranking do GHClassic original
 - No PS5: DualSense, som, saves, músicas customizadas e o nome do usuário do console como nick do P1
 
 **Não tem:** servidor na internet, mais de 2 jogadores e pausa na música online. A câmera e a plateia podem ser diferentes em cada tela.
 
-**Falta testar:** dois PCs em casas diferentes, o modo local de 2 jogadores no console (só foi testado no PC, com a mesma versão compilada para Linux), guitarras de verdade no online e guitarra USB no PS5.
+**Falta testar:** a versão 1.1.0 num PS5 de verdade e com controles e guitarras de verdade no PC, dois PCs em casas diferentes, o modo local de 2 jogadores no console (só foi testado no PC, com a mesma versão compilada para Linux), guitarras de verdade no online e guitarra USB no PS5.
 
 ## Testado em
 
@@ -50,9 +52,19 @@ Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. 
 
 Se o Windows perguntar sobre o firewall, permita: o jogo usa a porta **UDP 7777**.
 
+## Ranking
+
+Opcional. O servidor é um arquivo só, em Python 3, sem instalar nada:
+
+```
+python3 servidor/ranking.py --help
+```
+
+Em cada jogo, ponha o endereço dele no launcher (aba Online, Servidor do ranking) ou em `board_url`, no `settings.ini`. Depois, no perfil, escolha SIGN IN uma vez; não pede conta nem senha. O servidor acredita na pontuação que o jogo manda e não usa criptografia: deixe-o na rede de casa ou no ZeroTier, para quem você conhece.
+
 ## Compilar para PC
 
-Precisa de Git, Python 3.11 ou mais novo e uma placa de vídeo com Vulkan. No Windows o compilador é baixado sozinho.
+Precisa de Git, Python 3.11+ e uma placa de vídeo com Vulkan. No Windows o compilador é baixado sozinho.
 
 ```
 git clone --recurse-submodules https://github.com/TotodileZzZ/GH2-Online.git
@@ -60,6 +72,8 @@ cd GH2-Online
 python tools/ghc.py build "C:\caminho\Guitar Hero II (USA).iso"
 python tools/ghc.py play
 ```
+
+O launcher é montado com o que já vem no Windows: `powershell -File launcher\montar.ps1`. Ele fica na mesma pasta do `GHClassic.exe`, e os dois precisam ser da mesma versão.
 
 No jogo compilado por você, ligue o online no `settings.ini` (no pacote pronto já vem ligado):
 
@@ -91,6 +105,8 @@ Compila no Linux, ou no Windows pelo WSL, com Clang 19, LLD, CMake, Ninja, ccach
    bash ps5/scripts/empacotar.sh $GH2_OBRA/build $PS5_TRIANGLE $GTA4_PS5
    ```
 
+   Para o console usar o seu ranking, defina antes `GH2_RANKING=http://192.168.0.10:7790`. Lá o endereço tem de ser em números, e `http`.
+
 5. Copie a pasta `PPSA98604`, criada em `$GH2_OBRA/build/ps5-app`, para dentro de `ps5/`, e ponha a sua ISO em `PUT_DISC_HERE`.
 6. Com o jogo fechado e o FTP do console ligado na porta 2121:
 
@@ -117,6 +133,9 @@ O online **não tem senha**: quem está na mesma rede consegue ver a sala e entr
 | `ps5/port/` | o que muda para o PS5 |
 | `ps5/scripts/` | preparar, compilar, empacotar, enviar e ler o registro do console |
 | `ps5/testes/` | roteiros de menu e testes do port, sem precisar do console |
+| `launcher/` | o launcher do PC |
+| `servidor/` | o servidor do ranking e o teste dele |
+| `testes_online/` | dois jogos com robôs, uma música inteira pela rede |
 | `tests/`, `scenarios/` | testes do GHClassic, mais os do online |
 
 O resto é do GHClassic.

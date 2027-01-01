@@ -1,0 +1,64 @@
+GUITAR HERO II ONLINE PARA PS5 - VERSÃO 1.1.0
+=============================================
+
+É o Guitar Hero II do PS2 rodando direto no PS5, sozinho ou online com outro
+PS5 ou com um PC.
+
+
+1. O QUE VOCÊ PRECISA
+---------------------
+- PS5 desbloqueado. Feito para nexHEN com ShadowMount.
+- A SUA imagem (.iso) do Guitar Hero II de PS2, versão americana (USA,
+  SLUS-21447), original. Ela NÃO vem nesta pasta.
+- Um DualSense. Guitarra USB ainda não foi testada.
+- Para o online, os dois com ESTA mesma versão. A 1.0.0 não joga com esta.
+
+
+2. INSTALAR
+-----------
+1) Coloque a sua ISO dentro da pasta PUT_DISC_HERE.
+2) Copie a pasta PPSA98604 inteira para /data/homebrew do PS5 (ou para onde o
+   seu ShadowMount procura os jogos), por FTP ou pelo HD externo.
+3) O jogo aparece na tela inicial. A primeira abertura demora mais.
+
+JÁ TINHA A 1.0.0? Com o jogo fechado, guarde uma cópia de save.bin e
+settings.ini, e troque só o eboot.bin. O save, as músicas e a ISO continuam.
+
+
+3. JOGAR
+--------
+1) Aperte OPTIONS na abertura. O jogador 1 usa o nome do usuário do PS5.
+2) Um dos dois: MULTIPLAYER > SER O HOST. O outro: MULTIPLAYER > ENTRAR COMO
+   CLIENTE, e escolhe o nome do host na lista.
+3) MODO LOCAL é para dois controles neste PS5.
+4) Não existe pausa no online. Para desistir da música, SEGURE OPTIONS por 3
+   segundos.
+5) Para fechar o jogo, use o menu do próprio PS5.
+
+O online do PS5 é só na rede de casa, porque nele não há ZeroTier.
+Músicas customizadas: pasta songs, dentro da pasta do jogo.
+
+
+4. RANKING (opcional)
+---------------------
+Vale para músicas tocadas sozinho. Abra o settings.ini da pasta do jogo e, em
+board_url, escreva o endereço do servidor, por exemplo:
+
+   board_url = http://192.168.0.10:7790
+
+Tem de ser http e em números. Depois, no menu principal, abra o seu perfil,
+entre em LEADERBOARDS e escolha SIGN IN uma vez; não pede conta nem senha. Nada
+vai para o ranking do GHClassic original.
+
+
+5. SE DER ERRADO
+----------------
+- Abre e fecha: veja se a ISO está em PUT_DISC_HERE e se é a americana original.
+- Não acha o outro: os dois na mesma rede e na mesma versão.
+- O arquivo GHClassic.log, na pasta do jogo, conta o que aconteceu. Ele mostra
+  nick e endereço de rede: pense nisso antes de mandar para alguém.
+
+
+Projeto de fã, sem ligação com os donos de Guitar Hero nem com a Sony. Baseado
+no GH Classic, de noahbaxter (github.com/noahbaxter/GHClassic). Software livre,
+GPL-3.0 (veja LICENSES.txt). Código em github.com/TotodileZzZ/GH2-Online.

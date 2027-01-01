@@ -1,0 +1,21 @@
+; A song played alone on our own leaderboards' service (servidor/ranking.py,
+; GHC_BOARD_URL), as board_online_play is on GHClassic's: signed in by nothing
+; but the profile's name, by the scripted guitarist through the pad
+; (GHC_PAD_PLAY), the run sent and first on its board. Run with --speed 1.
+#include common/board_online_signin.dta
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+#include common/board_online_placed.dta
+; The board itself, ranking na tela, and the profile's page of it.
+(shot 1_resultado)
+{ui goto_screen main_screen}
+(wait_screen main_screen 20)
+(wait 1.5)
+(press star_power guitar)
+(wait 1)
+(shot 2_perfil)
+(quit)

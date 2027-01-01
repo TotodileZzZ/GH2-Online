@@ -18,7 +18,7 @@
 (wait 1)
 (expect {ghc_profile holder 0} PLAYERONE)
 (expect {ghc_nick console 0} 0)
-(press start pad1)
+(press star_power pad1)
 (wait 1)
 (expect {size {ghc_profile_panel get rows}} 5)
 (shot 2_menu_p1)

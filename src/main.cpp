@@ -18,7 +18,7 @@
 // (dev/scenario.h). --speed runs the game's clock that many times real time,
 // hidden and muted only, as nothing else paces it. --fast-boot boots
 // straight to the press-start splash, past the logos' padding and the intro
-// movie, whatever settings.ini's fast_boot says. --seed
+// movie, whatever settings.ini's boot says. --seed
 // starts the game's random numbers from n rather than the time of day.
 // --cheats turns on the testing keys (dev/cheats.h) and keeps saves in
 // memory, so nothing won by them reaches the save file.
@@ -41,13 +41,16 @@
 #include "disc/disc.h"
 #include "ui/fast_boot.h"
 #include "host/bind.h"
+#include "host/controls_pipe.h"
 #include "host/input.h"
 #include "host/log.h"
 #include "host/perf.h"
+#include "dev/run_log.h"
 #include "host/record.h"
 #include "host/song_log.h"
 #include "host/update.h"
 #include "host/vulkan_frontend.h"
+#include "online/discord_status.h"
 #include "save/save.h"
 #include "dev/cheats.h"
 #include "dev/scenario.h"
@@ -134,6 +137,8 @@ int main(int argc, char *argv[])
 
     if (argc >= 2 && std::string(argv[1]) == "--bind")
         return gh2::runBind(argc, argv);
+    if (argc >= 2 && std::string(argv[1]) == "--controls")
+        return gh2::runControlsPipe();
 
     std::filesystem::path discPath;
     bool contentGiven = false;
@@ -257,7 +262,7 @@ int main(int argc, char *argv[])
     // A hidden, muted recording steps the game's clock a frame at a time
     // (runtime/host_clock.h), as fast as the machine makes them, so no
     // --speed.
-    if (recording && hostOptions.hidden && hostOptions.mute)
+    if ((recording || gh2::run_log::replaying()) && hostOptions.hidden && hostOptions.mute)
     {
         if (speed != 1.0)
         {
@@ -267,7 +272,7 @@ int main(int argc, char *argv[])
         ps2x::host_clock::step();
     }
     // After --settings, which names the file it is read from.
-    if (gh2::settings::get(gh2::settings::kFastBoot))
+    if (!gh2::settings::authentic(gh2::settings::kBoot))
         gh2::fast_boot::enable();
 
     // Started from a file manager there is no terminal to read, so the output
@@ -342,6 +347,7 @@ int main(int argc, char *argv[])
     if (!loaded)
         return fail(hostOptions, "could not load the executable from " + discPath.string());
 
+    gh2::discord_status::start(hostOptions.hidden);
     runtime.run();
 
     // Guest threads may still hold host resources; skip static destructors.

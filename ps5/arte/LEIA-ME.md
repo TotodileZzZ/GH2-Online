@@ -9,4 +9,4 @@ As imagens não ficam no código, porque são arte do jogo: vão só no pacote p
 
 Sem elas o jogo é empacotado do mesmo jeito, só que sem as imagens.
 
-`ampliar.py` aumenta uma imagem com a IA do NVIDIA App (Windows com placa RTX).
+`fazer.py` faz os três a partir de uma imagem 16:9 e do ícone do jogo. `ampliar.py` aumenta uma imagem com a IA do NVIDIA App (Windows com placa RTX).

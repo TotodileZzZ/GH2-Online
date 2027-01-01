@@ -32,7 +32,7 @@ namespace gh2::online
         // Both PCs hold it in memory the same way round (x86 and ARM alike).
         constexpr uint32_t kMagic = 0x3248474Fu;      // 'O','G','H','2'
         constexpr uint32_t kFirstMagic = 0x3148474Fu; // 'O','G','H','1', the first version's
-        constexpr uint8_t kVersion = 5u;
+        constexpr uint8_t kVersion = 6u;
         enum Kind : uint8_t
         {
             kStatus, // a Status, then `count` presses

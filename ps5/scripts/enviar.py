@@ -1,6 +1,6 @@
-"""Sends the app to the PS5 over FTP: enviar.py [--sem-iso] [--so-o-que-mudou] [--online]. Replaces only this app's own files.
+"""Sends the app to the PS5 over FTP: enviar.py [--sem-iso] [--so-o-que-mudou] [--online] [--ranking <url>]. Replaces only this app's own files.
 Each file goes up as .novo, is checked by its size, and only then takes its name. The settings.ini, save and songs
-there stay as they are; --online changes that one line of its settings.ini, online_mode, to on. The game that was
+there stay as they are; --online changes that one line of its settings.ini, online_mode, to on, and --ranking sets its board_url, the leaderboards' server. The game that was
 there, its save and its settings are kept here first, in logs/antes_<time>.
 PS5_IP is the console's address and PS5_PASTA the app's folder there."""
 import ftplib, io, os, re, sys, time
@@ -43,4 +43,12 @@ if "--online" in sys.argv:
     old = get("settings.ini"); new = re.sub(rb"(?m)^(online_mode\s*=\s*)off\b ?", rb"\1on ", old)
     if new != old: put("settings.ini", io.BytesIO(new), len(new))
     print("online_mode:", re.search(rb"(?m)^online_mode[^#\r\n]*", get("settings.ini")).group().decode())
+if "--ranking" in sys.argv:
+    url = sys.argv[sys.argv.index("--ranking") + 1].encode(); old = get("settings.ini")
+    new, found = re.subn(rb"(?m)^(board_url\s*=)[^#\r\n]*", rb"\1 " + url + b" ", old)
+    if not found:
+        new, found = re.subn(rb"(?m)^\[online\][^\n]*\n", lambda m: m.group() + b"board_url = " + url + b"\n", old, count=1)
+    if not found: new = old.rstrip() + b"\n\n[online]\nboard_url = " + url + b"\n"
+    if new != old: put("settings.ini", io.BytesIO(new), len(new))
+    print("board_url:", re.search(rb"(?m)^board_url[^#\r\n]*", get("settings.ini")).group().decode())
 print("PRONTO em", DEST)

@@ -189,8 +189,49 @@ namespace gh2::input
             SDL_SetGamepadSensorEnabled(d.gamepad, SDL_SENSOR_ACCEL, true);
     }
 
-    std::string shown(const SDL_Gamepad *gamepad, const Source &s)
+    namespace
     {
+        // A control bound by its number (every rebind is) as the gamepad
+        // control SDL's layout makes of it, for its name; itself if none.
+        Source onGamepad(const SDL_Gamepad *gamepad, const Source &s)
+        {
+            if (!gamepad || (s.kind != Source::kButton && s.kind != Source::kHat && s.kind != Source::kAxis))
+                return s;
+            Source out = s;
+            int count = 0;
+            SDL_GamepadBinding **bindings = SDL_GetGamepadBindings(const_cast<SDL_Gamepad *>(gamepad), &count);
+            for (int i = 0; bindings && i < count; ++i)
+            {
+                const SDL_GamepadBinding &b = *bindings[i];
+                const bool more = s.full > s.rest;
+                const bool same =
+                    s.kind == Source::kButton ? b.input_type == SDL_GAMEPAD_BINDTYPE_BUTTON && b.input.button == s.index
+                    : s.kind == Source::kHat  ? b.input_type == SDL_GAMEPAD_BINDTYPE_HAT && b.input.hat.hat == s.index &&
+                                                   b.input.hat.hat_mask == s.hat
+                                              : b.input_type == SDL_GAMEPAD_BINDTYPE_AXIS && b.input.axis.axis == s.index;
+                if (!same)
+                    continue;
+                if (b.output_type == SDL_GAMEPAD_BINDTYPE_BUTTON)
+                    out = {Source::kPadButton, b.output.button};
+                else if (b.output_type == SDL_GAMEPAD_BINDTYPE_AXIS)
+                {
+                    const bool turned = s.kind == Source::kAxis && (b.input.axis.axis_max < b.input.axis.axis_min) !=
+                                                                       (b.output.axis.axis_max < b.output.axis.axis_min);
+                    const bool up = s.kind == Source::kAxis ? more != turned : b.output.axis.axis_max > b.output.axis.axis_min;
+                    out = {Source::kPadAxis, b.output.axis.axis, 0, 0.0f, up ? 1.0f : -1.0f};
+                }
+                else
+                    continue;
+                break;
+            }
+            SDL_free(bindings);
+            return out;
+        }
+    }
+
+    std::string shown(const SDL_Gamepad *gamepad, const Source &bound)
+    {
+        const Source s = onGamepad(gamepad, bound);
         const bool playStation =
             gamepad && SDL_GetGamepadButtonLabel(const_cast<SDL_Gamepad *>(gamepad), SDL_GAMEPAD_BUTTON_SOUTH) ==
                            SDL_GAMEPAD_BUTTON_LABEL_CROSS;

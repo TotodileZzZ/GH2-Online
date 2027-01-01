@@ -20,11 +20,15 @@ namespace gh2::online_song
         kHeld,     // the frets held as the song starts: a, a bit each
         kSync,     // the ms its notes are judged late by from here on: x its BeatMatcher's, y its Player's
         kScore,    // score_check.h's
+        kPress,    // after the input it is of: the ms that was judged at, x, NaN for its frame's
+        kKnown,    // before a frame: how far, ms, presses were known in it, x; none if NaN
     };
 
     // A song both online PCs play, each player on their own PC and the same
     // on both. Off unless settings' online_mode is on.
     void install(PS2Runtime &runtime, const Addresses &addresses);
+    // A player's presses, before press_time's: installed after it.
+    void installInputs(PS2Runtime &runtime, const Addresses &addresses);
     // One is on, and neither won nor lost yet.
     bool playing();
 }

@@ -27,19 +27,19 @@ namespace gh2::settings
         kFxVolume,
         kStereo,
         kMaintainPitch, // a song at another speed keeps its pitch (content/song_speed.h)
-        kFastBoot,   // straight to the main menu, past the logos and splash
         kLefty,      // player 1's frets mirrored
         kLeftyP2,
         kTrueLeftyFlip, // a lefty player's guitarist plays left-handed too
         kExportCard, // each save also written to GHClassic.ps2, a PCSX2 card
         kTrackOnAtStart, // the player's track heard before its first hit
         kSustainReleaseMs, // a sustain let go this close to its end stays heard
-        kMissMute,   // a miss or a sustain let go early cuts the played part's track
+        kMissMute,   // when a miss or a sustain let go early cuts the played part's track
         kWhammyHold, // a whammy bar held down bends every sustain
         kStrumLimit, // a strum within 52 ms of the last taken is dropped, as retail
         kStarPowerOverlap, // a star phrase finished during star power adds to it
-        kNoteStreak, // the streak counter under the score meter and its popups
-        kSongProgress, // a bar under the rock meter filling as the song plays
+        kHud,         // minimal, normal or extended (ui/hud_mode.h), a profile's own over it
+        kJudgements,  // each hit's timing label at the player's highway (ui/judgements.h)
+        kJudgementMs, // the last hit's offset and the song's average in ms, on their own
         kTapRope,      // the line joining a run of taps on the track
         kUnlockAll,    // outside a career, every song, venue, guitarist and guitar open
         kNoteSpeedEasy, // Clone Hero's note speed in tenths, on easy and medium
@@ -47,6 +47,7 @@ namespace gh2::settings
         kHighwayLength, // how far up the track a gem first shows: the game's 110
         kDiscPrefer, // kChd or kIso: the image taken when the disc folder has both
         kCheckUpdates, // a newer release offered when the game starts
+        kDiscordStatus, // the song played as the player's status on Discord (online/discord_status.h)
         kBand,       // whose backing band plays: the venue's game's, or one game's everywhere
         kDepthOfField, // the PS2's blur behind what a camera shot looks at
         kBandShadows,  // the band's shadows in GH1's venues: none, the room's as GH1 drew them, or GH2's own
@@ -76,8 +77,29 @@ namespace gh2::settings
         kOnlinePeerPort, // the other PC's port; 0 means the same as kOnlinePort
         kOnlineDelayMs,  // ms behind this PC's song the remote player's part starts out, until the link shows how little it needs
         kOnlineLocalInput, // which local device this PC's player has: both, keyboard or pad; for a one-PC test
+        kBoardUrl,       // text: our leaderboards' service (online/account.h), its addresses by spaces; "" for none
         kPlayerName,     // text: the nick P1 goes by, a profile's name, unasked (ui/nick.h); "" for none kept
+        kLoading,     // kLoadingFast or kLoadingAuthentic: what the three below follow on auto
+        kBoot,        // a PartLoading: the logos and the intro movie (ui/fast_boot.h)
+        kSongLoading, // posters into songs and back to the menus (ui/loading.h)
+        kSaving,      // GH2's saving screen, or the card icon in the corner (ui/background_save.h)
+        kLadderPinBest, // the in-song ladder's top row your saved best until you pass it (HUD)
+        kLadder, // Ladder: the in-song leaderboard ladder while signed in (HUD)
         kKeyCount,
+    };
+
+    enum Loading
+    {
+        kLoadingFast,
+        kLoadingAuthentic,
+    };
+
+    // kBoot's, kSongLoading's and kSaving's: as kLoading, the PS2's, or ours.
+    enum PartLoading
+    {
+        kPartAuto,
+        kPartAuthentic,
+        kPartFast,
     };
 
     enum MenuMusic
@@ -109,6 +131,21 @@ namespace gh2::settings
         kShadowsOff,
         kShadowsClassic,
         kShadowsGh2,
+    };
+
+    // kLadder's: the in-song leaderboard ladder.
+    enum Ladder
+    {
+        kLadderOff,
+        kLadderMinimal, // the top 5, then your row alone, your place rising
+        kLadderFull,    // the runs above you and yours
+    };
+
+    enum MissMute
+    {
+        kMissMuteOff,
+        kMissMuteStems, // the played part's own track, never a song's only one
+        kMissMuteOn,    // and a song's only one, the whole song
     };
 
     // kTapRope's: the line joining a run of taps.
@@ -186,6 +223,9 @@ namespace gh2::settings
     // defaults has the 360's venue and guitars whatever the pickers say. It
     // can change from one song to the next.
     bool hd(Look look);
+    // Whether kBoot, kSongLoading or kSaving is as the PS2 had it, its
+    // screens up as long, rather than skipped or cut short.
+    bool authentic(Key part);
     // Who says what is played. Until one is given, nothing is the 360's.
     void setPlaying(std::function<Playing()> now);
     // Whether settings.ini holds the key, rather than it taking its default.
@@ -195,8 +235,10 @@ namespace gh2::settings
     // A text setting's words, all on one line and with no # after a space,
     // which would be a note's; written at once too.
     void set(Key key, const std::string &words);
-    // Every setting as `name=value`, space separated, for the log.
-    std::string describe();
+    // Every setting as `name=value`, space separated, for the log. With
+    // `withText` false the words settings (folders, which hold paths) are left
+    // out, as in a run sent to the service.
+    std::string describe(bool withText = true);
     // The pickers' three, kHighway and kBand taken again from settings.ini
     // when it has been written since last asked: one edited while the game
     // runs counts from the next thing loaded.

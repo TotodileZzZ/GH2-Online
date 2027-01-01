@@ -10,7 +10,7 @@
 (wait 1)
 (print P1 {ghc_profile holder 0})
 (shot 1_menu)
-(press start pad1)
+(press star_power pad1)
 (wait 1)
 (shot 2_menu_p1)
 (quit)

@@ -1,0 +1,40 @@
+; The console's own player (GHC_CONSOLE_USER) signed in to our leaderboards
+; (GHC_BOARD_URL, servidor/ranking.py on an empty bank) from their menu, and
+; a song's run sent there. By ps5_http.h, as the console does. Run with
+; GHC_PAD_PLAY=1 and EXTRA="--speed 1".
+(wait_screen guitar_help_screen)
+(device guitar)
+{ui goto_screen splash_screen}
+(wait_screen splash_screen)
+(wait 2)
+(press start guitar)
+(wait_screen main_screen 10)
+(wait 1.5)
+(expect {ghc_nick console 0} 1)
+(press star_power guitar)
+(wait 0.8)
+(press green guitar)
+(wait 0.3)
+(expect {ghc_profile signin_text 0} "SIGN IN")
+(press green guitar)
+(wait_until {!= {ghc_profile signin_text 0} "SIGNING IN..."} 300)
+(shot 1_entrou)
+(expect {ghc_profile signed_in 0} 1)
+(press red guitar)
+(wait 0.3)
+(press red guitar)
+(wait 0.8)
+{gamecfg set mode quickplay}
+{game set_song shoutatthedevil}
+{{game get_player_config 0} set_difficulty expert}
+{game set_quickplay}
+{ui goto_screen loading_screen}
+(wait_screen game_screen 60)
+(wait_until {> {ghc_play gems} 0})
+{ghc_play play 0 {ghc_play gems}}
+(wait_screen endgame_screen 600)
+(wait 3)
+(wait_until {> {ghc_board_place 0} 0} 90)
+(expect {ghc_board_place 0} 1)
+(shot 2_lugar)
+(quit)

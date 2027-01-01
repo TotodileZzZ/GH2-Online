@@ -28,6 +28,7 @@ input.ini
 # port do PS5
 ps5/PPSA98604/
 ps5/logs/
+launcher/fundo.jpg
 ps5/arte/*.png
 ps5/arte/*.dds
 ps5/port/ps5_libc_extras.c

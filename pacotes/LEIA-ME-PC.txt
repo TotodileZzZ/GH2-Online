@@ -1,0 +1,133 @@
+GUITAR HERO II ONLINE PARA PC - VERSÃO 1.1.0
+=========================================================
+
+É o Guitar Hero II do PS2 rodando direto no Windows, com partida online para
+2 jogadores. Não precisa de emulador nem de instalação: é só esta pasta.
+
+
+COMECE PELO GH2 Launcher.exe
+----------------------------
+Ele configura tudo sem abrir arquivo nenhum: a sua ISO, o nick, as pastas de
+músicas, a imagem, o som e o online. Salva sozinho. Feche o jogo antes de mudar
+as opções por ele. O GHClassic.exe continua abrindo o jogo direto.
+
+
+1. O QUE VOCÊ PRECISA
+---------------------
+- Windows 10 ou 11 de 64 bits e uma placa de vídeo com Vulkan (quase todas dos
+  últimos 10 anos têm).
+- A SUA imagem (.iso) do Guitar Hero II de PS2, versão americana (USA,
+  SLUS-21447), original. Ela NÃO vem nesta pasta. A europeia e as modificadas,
+  com outras músicas, não funcionam.
+- Controle, guitarra USB ou teclado.
+- Os dois jogadores com ESTA mesma versão. A 1.0.0, do PC ou do PS5, não joga
+  com esta.
+
+
+2. PREPARAR (só na primeira vez)
+--------------------------------
+1) Extraia o zip INTEIRO para uma pasta comum, por exemplo C:\Jogos. Não abra
+   o jogo de dentro do zip nem coloque em "Arquivos de Programas".
+2) Coloque a sua ISO dentro da pasta PUT_DISC_HERE.
+3) Cada um na sua casa? Entre na rede do ZeroTier (item 3). No mesmo Wi-Fi não
+   precisa.
+4) Abra o GH2 Launcher.exe e clique em Jogar.
+   - "O Windows protegeu o computador": clique em "Mais informações" e em
+     "Executar assim mesmo". Aparece porque ele não tem assinatura digital.
+   - Aviso do firewall: clique em PERMITIR (se houver caixinhas, marque redes
+     privadas E públicas). Não feche o aviso: o Windows só pergunta uma vez.
+
+
+3. ZEROTIER (cada um na sua casa)
+---------------------------------
+Ele faz os dois PCs parecerem estar na mesma rede. É grátis.
+1) Baixe em www.zerotier.com e instale.
+2) Clique no ícone dele, perto do relógio, escolha "Join New Network" e cole o
+   código da rede (16 letras e números). Quem criou a rede passa o código.
+3) Quem criou a rede precisa autorizar o seu PC nela, em my.zerotier.com.
+
+
+4. JOGAR
+--------
+1) Os dois abrem o jogo, apertam START (no teclado, ENTER) e colocam o nick, ou
+   entram como convidado.
+2) Um dos dois: MULTIPLAYER > SER O HOST. Ele fica esperando na tela de modos.
+3) O outro: MULTIPLAYER > ENTRAR COMO CLIENTE. O nick do host aparece numa
+   lista; é só escolher.
+4) O host escolhe o modo, o lugar e a música. Depois cada um escolhe o seu
+   personagem, a guitarra e a dificuldade no próprio controle.
+5) Não existe pausa. Para desistir da música, SEGURE START (no teclado, ESC)
+   por 3 segundos: os dois voltam para a tela de modos, ainda conectados.
+6) Para sair da sala, VERMELHO na tela de modos.
+
+Se o host escolher uma música customizada que você não tem, o jogo baixa dele
+na hora. No Face-Off, elas ficam em: segurar AMARELO, descer até "custom" e
+soltar.
+
+
+5. CONTROLES
+------------
+                 Controle (Xbox)       Teclado
+  Verde          LT                    1
+  Vermelho       LB                    2
+  Amarelo        RB                    3
+  Azul           RT                    4
+  Laranja        A                     5
+  Palhetar       não precisa           seta para cima ou para baixo
+  Star Power     Back / View           Shift da direita
+  Nos menus      A confirma, B volta   Enter confirma, Esc volta
+
+Para trocar os botões ou configurar uma guitarra: aba Controles do launcher, ou
+dentro do jogo em OPTIONS > Settings > Controllers. F11 liga e desliga a tela cheia.
+
+
+6. SE DER ERRADO
+----------------
+- "No Guitar Hero II (PS2) disc found": a ISO não está em PUT_DISC_HERE ou não
+  é a americana original.
+- A lista do cliente fica em "PROCURANDO...": confira se o host já está
+  esperando e se os dois estão no ZeroTier e autorizados. Se continuar, os DOIS
+  fazem isto, que resolve até firewall bloqueado:
+     1. Fechem o jogo e abram o launcher, aba Online.
+     2. Em "IP do seu amigo", escrevam o IP do ZeroTier DO OUTRO (o launcher
+        mostra o seu em "Seu IP para passar a ele").
+     3. Abram o jogo de novo.
+- "(OUTRA VERSAO)" na lista: um dos dois está com outro GHClassic.exe.
+- "CONEXAO PERDIDA!" ou "HOST VAZOU": a internet caiu ou o outro jogo fechou.
+  Entre em MULTIPLAYER de novo.
+- Jogo lento: no launcher, aba Imagem, diminua a resolução e a suavização.
+- O "Controle Inteligente de Aplicativos" do Windows 11 bloqueia jogos sem
+  assinatura e não dá a opção de abrir.
+
+
+7. RANKING
+----------
+Opcional, e vale para músicas tocadas sozinho. Nada vai para o ranking do
+GHClassic original: as notas vão para um servidor nosso, que alguém do grupo
+deixa ligado. Peça o endereço dele e adicione no launcher, aba Online, em
+Servidor do ranking. Depois, no jogo, aperte SELECT (Shift da direita), entre em
+LEADERBOARDS e escolha SIGN IN uma vez; não pede conta nem senha. O servidor
+precisa estar na sua rede ou no mesmo ZeroTier.
+
+
+8. TESTAR SOZINHO, COM DOIS JOGOS NESTE PC
+------------------------------------------
+No launcher, aba Avançado, Dois jogos neste PC. A janela 1 é do teclado e a 2 é do controle.
+
+
+9. BOM SABER
+------------
+O arquivo GHClassic.log, ao lado do jogo, conta o que aconteceu na última vez.
+Ele mostra o modelo do PC, o seu nick e o IP do ZeroTier: pense nisso antes de
+mandar para alguém.
+
+É normal: a pista do OUTRO jogador anda um pouquinho atrasada (é o tempo da
+internet), e a câmera e a plateia podem ser diferentes em cada PC. A sua pista
+e o som não atrasam.
+
+
+Projeto de fã, sem ligação com os donos de Guitar Hero. Baseado no GH Classic,
+de noahbaxter (github.com/noahbaxter/GHClassic), modificado para ter o modo
+online. Software livre, GPL-3.0 (veja LICENSES.txt). O código-fonte está em
+github.com/TotodileZzZ/GH2-Online. Se não conseguir abrir, peça a quem te
+mandou o jogo.

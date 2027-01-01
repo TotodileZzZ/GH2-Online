@@ -148,11 +148,12 @@ for f in icon0.png pic0.dds pic1.dds; do
 done
 src=$(realpath "$build/../src")
 cp "$src/assets/icon.png" "$app/icon.png"
-# The defaults, but what the console decides: the picture drawn at 1080 lines
+# The defaults, but what the console decides, and GH2_RANKING, the address of
+# your leaderboards' server (servidor/), if set: the picture drawn at 1080 lines
 # (half the TV's), nothing to update from, online play on.
-sed -E 's/^(render_scale +=) +[0-9]+/\1 50/; s/^(check_updates +=) +true/\1 false/; s/^(online_mode +=) off/\1 on /' \
+sed -E 's/^(render_scale +=) +[0-9]+/\1 50/; s/^(check_updates +=) +true/\1 false/; s/^(online_mode +=) off/\1 on /; s#^(board_url +=) +#\1 '"${GH2_RANKING:-}"'   #' \
     "$src/config/settings.template.ini" > "$app/settings.ini"
-grep -E "^(render_scale|check_updates|online_mode)" "$app/settings.ini"
+grep -E "^(render_scale|check_updates|online_mode|board_url)" "$app/settings.ini"
 
 "$tool" self --inspect --file "$app/eboot.bin" | tail -3
 echo "==> $app ($(stat -c %s "$app/eboot.bin") bytes)"

@@ -4,7 +4,8 @@
 // that judging took: each frame's song time, whammy bar and tilt, and each
 // fret and swing between them, in order. The other PC's copy of that player
 // is given those and nothing else. Its PlayerMatcher is polled for the same
-// times with the same frets between, a little behind that PC's own song: the
+// times with the same frets between, each judged at the ms it was judged at
+// there (gameplay/engine/press_time.h), a little behind that PC's own song: the
 // same calls with the same arguments in the same order, so every hit, miss,
 // point and star comes out the same there, to the bit, however late the link
 // brings them. Their highway is drawn as far behind, so they hit their notes
@@ -33,6 +34,7 @@
 #include "content/song_speed.h"
 #include "custom/songs.h"
 #include "gameplay/engine/note_engine.h"
+#include "gameplay/engine/press_time.h"
 #include "gameplay/extended/guitar/gem_kinds.h"
 #include "gameplay/online/coop_order.h"
 #include "gameplay/online/score_check.h"
@@ -78,6 +80,7 @@ namespace gh2::online_song
         constexpr uint32_t kBroken = 0xb4u;     // Track: breaking apart, the song over (Track::Explode, 0x151720)
 
         constexpr uint8_t kFrets = 5u;
+        constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
 
         // The other player gives nothing for this long, or is off this song
         // for this long, with the song playing here: they are gone, ms.
@@ -107,6 +110,7 @@ namespace gh2::online_song
             float bar = 0.0f;                // their whammy bar, as last read
             std::optional<net::Record> sync; // the last kSync told
             std::vector<net::Record> during; // frets and swings from inside a poll
+            float known = kNone;             // how far their presses were, this poll
 
             // The other's.
             float ms = 0.0f;                 // the song's, their last time polled here
@@ -116,6 +120,8 @@ namespace gh2::online_song
             std::optional<net::Record> theirSync;
             float theirBar = 0.0f;
             bool theirTilt = false;
+            float theirKnown = kNone;
+            std::deque<float> theirPress; // the ms the input being given is judged at, and any it makes
             net::Delay delay;
             bool heard = false; // something arrived since this PC's last frame
             double polled = 0.0, quiet = 0.0, apart = 0.0; // the host's ms
@@ -394,6 +400,36 @@ namespace gh2::online_song
                 {matcher(rdram, p).beats().address, static_cast<uint32_t>(static_cast<int8_t>(r.a)), r.b});
         }
 
+        // What a press of a player's is judged at (press_time::pressBy): this
+        // PC's told, after the input it is of, and the other's as told.
+        float pressBy(uint8_t *rdram, uint32_t beats, float ms)
+        {
+            const int p = beatsOf(rdram, beats);
+            if (p < 0)
+                return ms;
+            if (static_cast<size_t>(p) == s_song.ours)
+            {
+                if (!s_song.alone)
+                    online::record({kPress, 0u, 0u, 0u, ms});
+                return ms;
+            }
+            if (s_song.theirPress.empty())
+                return kNone;
+            const float theirs = s_song.theirPress.front();
+            s_song.theirPress.pop_front();
+            return theirs;
+        }
+
+        // And how far their presses were known, as their notes went by.
+        float knownBy(int player, float ms)
+        {
+            if (!s_song.on || (player != 0 && player != 1))
+                return ms;
+            if (static_cast<size_t>(player) == s_song.ours)
+                return s_song.known = ms;
+            return s_song.theirKnown;
+        }
+
         void goAlone(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             std::cerr << "[online] song: on without the other player" << std::endl;
@@ -496,6 +532,11 @@ namespace gh2::online_song
                 s_song.theirSync = r;
                 return;
             }
+            if (r.type == kKnown)
+            {
+                s_song.theirKnown = r.x;
+                return;
+            }
             if (r.type == kScore)
             {
                 score_check::told(rdram, r, their.player());
@@ -512,6 +553,7 @@ namespace gh2::online_song
                 ctx->f[12] = r.x;
                 runtime->callGuestFunction(rdram, ctx, s_addresses->playerMatcherPoll,
                                            {their.address, their.beats().songPos()}, s_poll);
+                s_song.theirKnown = kNone;
                 s_song.given = r.x;
                 if (!s_song.coop)
                     played(rdram, theirs(), r.x);
@@ -519,9 +561,12 @@ namespace gh2::online_song
             else
             {
                 input(rdram, ctx, runtime, theirs(), r);
+                s_song.theirPress.clear();
             }
             s_giving = false;
         }
+
+        bool isInput(const net::Record &r) { return r.type <= kNonStrum; }
 
         // The other player's frame: whatever they did up to a little before
         // `ms`, or, with this PC's player done with the song, all there is.
@@ -546,6 +591,17 @@ namespace gh2::online_song
                 const net::Record r = s_song.records.front();
                 if (r.type == kPoll && r.x > until)
                     break;
+                if (isInput(r))
+                {
+                    // Not before all it was judged at is here, which what
+                    // comes after it shows.
+                    const auto after = std::find_if(s_song.records.begin() + 1, s_song.records.end(), [](const net::Record &next) { return next.type != kPress; });
+                    if (after == s_song.records.end())
+                        break;
+                    for (auto at = s_song.records.begin() + 1; at != after; ++at)
+                        s_song.theirPress.push_back(at->x);
+                    s_song.records.erase(s_song.records.begin() + 1, after);
+                }
                 s_song.records.pop_front();
                 give(rdram, ctx, runtime, r);
             }
@@ -584,9 +640,12 @@ namespace gh2::online_song
             const bool done = isDone(rdram), telling = !s_song.alone && !done;
             if (telling)
                 tellSync(rdram);
+            s_song.known = kNone;
             s_polling = true;
             callOriginal(rdram, ctx, runtime, s_addresses->playerMatcherPoll, s_poll);
             s_polling = false;
+            if (telling && !std::isnan(s_song.known))
+                online::record({kKnown, 0u, 0u, 0u, s_song.known});
             if (telling)
                 online::record({kPoll, matcher(rdram, s_song.ours).beats().tilted(), 0u, 0u, ms, s_song.bar});
             if (!s_song.coop && !done)
@@ -696,10 +755,6 @@ namespace gh2::online_song
         s_addresses = &addresses;
         replaceKeeping(runtime, addresses.playerMatcherRestart, &onRestart, s_restart);
         replaceKeeping(runtime, addresses.playerMatcherPoll, &onPoll, s_poll);
-        hookInput<kDown>(runtime, addresses.beatMatcherFretButtonDown);
-        hookInput<kUp>(runtime, addresses.beatMatcherFretButtonUp);
-        hookInput<kSwing>(runtime, addresses.beatMatcherSwing);
-        hookInput<kNonStrum>(runtime, addresses.beatMatcherNonStrumSwing);
         replaceKeeping(runtime, addresses.beatMatcherGetWhammyBar, &onGetWhammyBar, s_getBar);
         Override<TiltTag>::install(runtime, addresses.beatMatcherCheckMercurySwitch, onCheckMercurySwitch);
         replaceKeeping(runtime, addresses.gamePanelIsLoaded, &onIsLoaded, s_isLoaded);
@@ -711,5 +766,17 @@ namespace gh2::online_song
         replaceKeeping(runtime, addresses.performerWinGame, &onWinGame, s_winGame);
         EntryHook<TrackTag>::install(runtime, addresses.trackPoll, onTrackPoll);
         coop_order::install(runtime, addresses);
+        press_time::pressBy = pressBy;
+        press_time::knownBy = knownBy;
+    }
+
+    void installInputs(PS2Runtime &runtime, const Addresses &addresses)
+    {
+        if (settings::get(settings::kOnlineMode) == 0)
+            return;
+        hookInput<kDown>(runtime, addresses.beatMatcherFretButtonDown);
+        hookInput<kUp>(runtime, addresses.beatMatcherFretButtonUp);
+        hookInput<kSwing>(runtime, addresses.beatMatcherSwing);
+        hookInput<kNonStrum>(runtime, addresses.beatMatcherNonStrumSwing);
     }
 }

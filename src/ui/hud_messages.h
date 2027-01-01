@@ -2,6 +2,8 @@
 
 #include "addresses.h"
 
+#include <string>
+
 class PS2Runtime;
 
 namespace gh2
@@ -14,4 +16,8 @@ namespace gh2
     // place (0 or 1) or the band's, its turn coming as any other's.
     constexpr int kHudBand = -2; // PlayerSetting kPlayerShared
     void askHudMessage(int player, const char *token);
+
+    // `token`'s message in this colour ("<r> <g> <b>", each 0 to 1), not the
+    // messages' own.
+    void setHudMessageColor(const std::string &token, const std::string &color);
 }
