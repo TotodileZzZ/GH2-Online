@@ -1,4 +1,4 @@
-GUITAR HERO II ONLINE PARA PS5 - VERSÃO 1.1.0
+GUITAR HERO II ONLINE PARA PS5 - VERSÃO 1.1.1
 =============================================
 
 É o Guitar Hero II do PS2 rodando direto no PS5, sozinho ou online com outro
@@ -11,7 +11,7 @@ PS5 ou com um PC.
 - A SUA imagem (.iso) do Guitar Hero II de PS2, versão americana (USA,
   SLUS-21447), original. Ela NÃO vem nesta pasta.
 - Um DualSense. Guitarra USB ainda não foi testada.
-- Para o online, os dois com ESTA mesma versão. A 1.0.0 não joga com esta.
+- Para o online, os dois com a 1.1.1 ou a 1.1.0. A 1.0.0 não joga com esta.
 
 
 2. INSTALAR
@@ -21,7 +21,7 @@ PS5 ou com um PC.
    seu ShadowMount procura os jogos), por FTP ou pelo HD externo.
 3) O jogo aparece na tela inicial. A primeira abertura demora mais.
 
-JÁ TINHA A 1.0.0? Com o jogo fechado, guarde uma cópia de save.bin e
+JÁ TINHA UMA VERSÃO ANTERIOR? Com o jogo fechado, guarde uma cópia de save.bin e
 settings.ini, e troque só o eboot.bin. O save, as músicas e a ISO continuam.
 
 

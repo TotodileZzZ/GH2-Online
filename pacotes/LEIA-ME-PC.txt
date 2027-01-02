@@ -1,4 +1,4 @@
-GUITAR HERO II ONLINE PARA PC - VERSÃO 1.1.0
+GUITAR HERO II ONLINE PARA PC - VERSÃO 1.1.1
 =========================================================
 
 É o Guitar Hero II do PS2 rodando direto no Windows, com partida online para
@@ -20,7 +20,7 @@ as opções por ele. O GHClassic.exe continua abrindo o jogo direto.
   SLUS-21447), original. Ela NÃO vem nesta pasta. A europeia e as modificadas,
   com outras músicas, não funcionam.
 - Controle, guitarra USB ou teclado.
-- Os dois jogadores com ESTA mesma versão. A 1.0.0, do PC ou do PS5, não joga
+- Os dois jogadores com a 1.1.1 ou a 1.1.0. A 1.0.0, do PC ou do PS5, não joga
   com esta.
 
 

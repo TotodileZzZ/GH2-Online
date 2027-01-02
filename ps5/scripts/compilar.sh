@@ -21,7 +21,7 @@ if [ "${1:-}" = configure ] || [ ! -f $B/build.ninja ]; then
     -DCMAKE_TOOLCHAIN_FILE=$FW/ps5/cmake/ps5-toolchain.cmake -DPS5_PAYLOAD_SDK=$PS5_PAYLOAD_SDK \
     -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     "-DCMAKE_PROJECT_INCLUDE=$W/flags.cmake" \
-    "-DGHC_VERSION=$(git -c safe.directory='*' -C "$FONTE" describe --tags --always 2>/dev/null || echo dev)" \
+    "-DGHC_VERSION=${GH2_VERSAO:-$(git -c safe.directory='*' -C "$FONTE" describe --tags --always 2>/dev/null || echo dev)}" \
     -DGHC_HOST_GLSLANG=$(command -v glslang) -DGHC_GENERATED_DIR=$W/gen/output -DGHC_ENABLE_LTO=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
     -DFETCHCONTENT_SOURCE_DIR_RAYLIB=$D/raylib_stub "${src[@]}" -DPS2X_ENABLE_SCCACHE=OFF \
     -DOPUS_DISABLE_INTRINSICS=OFF -DOPUS_STACK_PROTECTOR=OFF -DOPUS_FORTIFY_SOURCE=OFF \

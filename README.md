@@ -4,7 +4,7 @@ Online de 2 jogadores para o **Guitar Hero II** no **PC** e no **PS5**, um jogan
 
 > **In English:** a fork of [GHClassic](https://github.com/noahbaxter/GHClassic), noahbaxter's recompilation of Guitar Hero II (PS2), that adds two-player online over a LAN or ZeroTier (`src/net/`, `src/gameplay/online/`) a PS5 homebrew port (`ps5/`), a Windows launcher (`launcher/`) and a self-hosted leaderboard (`servidor/`); nothing is sent to GHClassic's own service. PC and PS5 can play together. The game's disc image is not included: you need your own. Docs are in Portuguese; the original README is in [README.GHClassic.md](README.GHClassic.md).
 
-Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.10 (commit `32a9581`), modificado em dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
+Este projeto parte do [GHClassic](https://github.com/noahbaxter/GHClassic), de noahbaxter, na versão 0.10.1 (commit `cafaf69`), modificado desde dezembro de 2026. **Não é um projeto oficial** do GHClassic, da Activision, da Harmonix, da RedOctane nem da Sony. Se algo do online ou do PS5 der problema, não leve para o autor do original.
 
 **A ISO do jogo não vem junto**, nem aqui nem nos pacotes prontos. Você precisa da sua própria cópia do Guitar Hero II de PS2.
 
@@ -17,7 +17,7 @@ Nos [Releases](../../releases):
 | `GH2-Online-PC.zip` | Windows 10 ou 11 de 64 bits, com o online já ligado |
 | `GH2-Online-PS5.zip` | PS5 desbloqueado, com nexHEN e ShadowMount |
 
-Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. Os dois jogadores precisam da mesma versão: a 1.1.0 não joga com a 1.0.0.
+Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. A 1.1.1 e a 1.1.0 jogam entre si; nenhuma das duas joga com a 1.0.0.
 
 ## O que funciona
 
@@ -33,7 +33,7 @@ Extraia, coloque a sua ISO em `PUT_DISC_HERE` e siga o `LEIA-ME.txt` de dentro. 
 
 **Não tem:** servidor na internet, mais de 2 jogadores e pausa na música online. A câmera e a plateia podem ser diferentes em cada tela.
 
-**Falta testar:** a versão 1.1.0 num PS5 de verdade e com controles e guitarras de verdade no PC, dois PCs em casas diferentes, o modo local de 2 jogadores no console (só foi testado no PC, com a mesma versão compilada para Linux), guitarras de verdade no online e guitarra USB no PS5.
+**Falta testar:** a versão 1.1.1 num PS5 de verdade e com controles e guitarras de verdade no PC, dois PCs em casas diferentes, o modo local de 2 jogadores no console (só foi testado no PC, com a mesma versão compilada para Linux), guitarras de verdade no online e guitarra USB no PS5.
 
 ## Testado em
 
